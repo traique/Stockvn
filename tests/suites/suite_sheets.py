@@ -30,7 +30,7 @@ ACCOUNT = {"type": "service_account", "client_email": "botlab@proj.iam.gservicea
 
 
 def env(**values):
-    for key in ("SHEETS_ID", "SHEETS_SA_JSON"):
+    for key in ("SHEETS_ID", "SHEETS_SA_JSON", "SHEETS_SA_FILE"):
         os.environ.pop(key, None)
     os.environ.update(values)
 
@@ -39,7 +39,29 @@ def env(**values):
 env()
 t.ok("nothing set: off, and why", not sh.enabled() and sh.why_off() == "thiếu SHEETS_ID")
 env(SHEETS_ID="1abc")
-t.ok("only the id: off", sh.why_off() == "thiếu SHEETS_SA_JSON")
+t.ok("only the id: off, the key file named", sh.why_off().startswith("thiếu khoá") and "botlab-key.txt" in sh.why_off(),
+     sh.why_off())
+
+# a key FILE uploaded to DATA_DIR (no long string to copy on a phone): base64 with a newline, or the JSON itself
+_kdir = sh.data_dir()
+_kdir.mkdir(parents=True, exist_ok=True)
+(_kdir / "botlab-key.txt").write_text(base64.b64encode(json.dumps(ACCOUNT).encode()).decode() + "\n", encoding="utf-8")
+t.ok("key file data/botlab-key.txt (base64, trailing newline): on", sh.enabled()
+     and sh.account_json()["client_email"] == ACCOUNT["client_email"] and sh.key_file().name == "botlab-key.txt")
+(_kdir / "botlab-key.txt").unlink()
+(_kdir / "botlab-key.json").write_text(json.dumps(ACCOUNT, indent=2), encoding="utf-8")
+t.ok("key file data/botlab-key.json (the JSON downloaded from Google): on", sh.enabled()
+     and sh.account_json()["private_key"] == PEM)
+env(SHEETS_ID="1abc", SHEETS_SA_FILE="khac/key.json")
+t.ok("SHEETS_SA_FILE names a missing file: off, said", "không thấy tệp khoá key.json" in sh.why_off(), sh.why_off())
+env(SHEETS_ID="1abc", SHEETS_SA_FILE=str(_kdir / "botlab-key.json"))
+t.ok("SHEETS_SA_FILE absolute path: on", sh.enabled())
+(_kdir / "botlab-key.json").write_text("rác", encoding="utf-8")
+env(SHEETS_ID="1abc")
+t.ok("a key file that is not a key: off, said which file", "tệp botlab-key.json không phải khoá" in sh.why_off(), sh.why_off())
+env(SHEETS_ID="1abc", SHEETS_SA_JSON=json.dumps(ACCOUNT))
+t.ok("SHEETS_SA_JSON wins over a key file", sh.key_file() is None and sh.enabled())
+(_kdir / "botlab-key.json").unlink()
 env(SHEETS_ID="1abc", SHEETS_SA_JSON="not json")
 t.ok("a key that is not the account's JSON: off, said", "service account" in sh.why_off() and sh.account_json() is None)
 env(SHEETS_ID="1abc", SHEETS_SA_JSON=json.dumps(ACCOUNT))

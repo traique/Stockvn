@@ -100,6 +100,34 @@ def _():
     cfg.SHEETS_ID, cfg.SHEETS_SA_JSON = "", ""
 
 
+@section("v3.5.2 tệp khoá: DATA_DIR/botlab-key.txt (base64, có xuống dòng) hoặc .json; SHEETS_SA_FILE tuyệt đối; thiếu → tắt có lý do")
+def _():
+    st = Store()
+    bot = NS(store=st)
+    data = os.path.abspath(cfg.DATA_DIR)
+    os.makedirs(data, exist_ok=True)
+    txt, js = os.path.join(data, "botlab-key.txt"), os.path.join(data, "botlab-key.json")
+    cfg.SHEETS_ID = "sheet1"
+    ex = SH.SheetsExporter(bot)
+    assert not ex.enabled and "thiếu khoá" in ex.last_error and "botlab-key.txt" in ex.last_error, ex.last_error
+    with open(txt, "w") as fh:
+        fh.write(base64.b64encode(json.dumps(SA).encode()).decode() + "\n")
+    ex = SH.SheetsExporter(bot)
+    assert ex.enabled and ex.source == "tệp botlab-key.txt" and ex.client.sa["client_email"] == SA["client_email"]
+    os.remove(txt)
+    with open(js, "w") as fh:
+        json.dump(SA, fh, indent=2)
+    ex = SH.SheetsExporter(bot)
+    assert ex.enabled and ex.client.sa["private_key"] == PEM
+    os.rename(js, os.path.join(D, "khac.json"))
+    cfg.SHEETS_SA_FILE = os.path.join(D, "khac.json")
+    assert SH.SheetsExporter(bot).enabled
+    cfg.SHEETS_SA_FILE = os.path.join(D, "khong-co.json")
+    ex = SH.SheetsExporter(bot)
+    assert not ex.enabled and "không đọc được" in ex.last_error, ex.last_error
+    cfg.SHEETS_ID, cfg.SHEETS_SA_FILE = "", ""
+
+
 @section("JWT RS256: header/claims chuẩn Google, chữ ký kiểm được bằng khoá công khai")
 def _():
     from cryptography.hazmat.primitives import hashes
@@ -194,13 +222,7 @@ def _():
     assert len(http.rows["grid_runs"]) == 3 and http.rows["grid_runs"][-1][0] == f"{rid}:end" and http.rows["grid_runs"][-1][12] == "phá vùng"
 
 
-@section("ghi lỗi: con trỏ giữ nguyên, không làm dừng bot (tick nuốt lỗi, ghi last_error đã redact), lượt sau ghi lại đủ")
-def _():
-    st = Store()
-    seed(st)
-    http = FakeHTTP()
-    http.fail_append = 1
-    ex = exporter(st, http)
+def _failed_then_retried(ex, st, http):
     ex.tick(now=time.time())
     assert ex.last_error and "503" in ex.last_error and SECRET_TOKEN not in ex.last_error, ex.last_error
     assert ex._cursor().get("alt_trades") is None               # tab đầu lỗi → con trỏ chưa đổi
@@ -212,6 +234,20 @@ def _():
     assert len(http.rows["alt_signals"]) == 3
     last_id = max(r["id"] for r in st.grid_fills_after(0))
     assert isinstance(ex._cursor().get("grid_fills"), int) and ex._cursor()["grid_fills"] == last_id      # con trỏ theo id
+
+
+@section("ghi lỗi: con trỏ giữ nguyên, không làm dừng bot (tick nuốt lỗi, ghi last_error đã redact), lượt sau ghi lại đủ")
+def _():
+    st = Store()
+    seed(st)
+    http = FakeHTTP()
+    http.fail_append = 1
+    ex = exporter(st, http)
+    summary_time, cfg.SHEETS_SUMMARY_TIME = cfg.SHEETS_SUMMARY_TIME, "99:99"   # chưa tới giờ tổng kết, mọi giờ chạy test
+    try:
+        _failed_then_retried(ex, st, http)
+    finally:
+        cfg.SHEETS_SUMMARY_TIME = summary_time
 
 
 @section("không lộ khoá: mọi ô chữ qua redact (token Telegram, URL có mật khẩu, Bearer); không đọc/ghi tab proposals")
