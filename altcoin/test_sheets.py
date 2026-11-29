@@ -201,6 +201,7 @@ def _():
     assert len(http.rows["alt_trades"]) == 3 and {r[1] for r in http.rows["alt_trades"][1:]} == {"main", "noai"}
     assert http.rows["alt_trades"][1][12] == 0.5 or http.rows["alt_trades"][2][12] == 0.5       # R = 0.1 / 0.2
     assert len(http.rows["alt_signals"]) == 3 and {r[1] for r in http.rows["alt_signals"][1:]} == {"s1", "s2"}   # PENDING không ghi
+    assert http.rows["alt_signals"][0][-1] == "event" and all(len(r) == len(SH.TABS["alt_signals"]) for r in http.rows["alt_signals"])
     eq = http.rows["alt_equity"][1:]
     assert sum(1 for r in eq if r[2] == "main") == 4 and sum(1 for r in eq if r[2] == "noai") == 4       # 15 phút, không phải 5
     assert sum(1 for r in eq if r[2].startswith("grid")) == 1 and [r for r in eq if r[2].startswith("grid")][0][4] == 99

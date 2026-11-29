@@ -37,7 +37,7 @@ TABS = {
                    "r", "fee", "reason_close", "exit_mode", "score", "risk_mult", "ai_model", "ai_conf", "ai_verdict", "sid"],
     "alt_signals": ["key", "sid", "ts", "symbol", "side", "score", "source", "outcome", "outcome_r", "r_hybrid", "r_fixed",
                     "r_trail", "r_sl25_trail", "ai_decision", "ai_conf", "entry", "sl", "tp", "rejected", "setup", "hour",
-                    "triggers", "btc_trend_1d"],
+                    "triggers", "btc_trend_1d", "event"],     # event (3.5.3): CPI / FOMC khi tín hiệu trong cửa sổ sự kiện
     "alt_equity": ["key", "ts", "series", "value", "hodl"],
     "grid_runs": ["key", "id", "pair", "round", "low", "high", "levels", "spacing", "capital", "start_price", "started_at",
                   "ended_at", "reason"],
@@ -244,7 +244,8 @@ class SheetsExporter:
             out.append([s["sid"], s["sid"], _ts(s["ts"]), s["symbol"], s["side"], s["score"], s.get("source"), s.get("outcome"),
                         s.get("outcome_r"), s.get("r_hybrid"), s.get("r_fixed"), s.get("r_trail"), s.get("r_sl25_trail"),
                         s.get("ai_decision"), s.get("ai_conf"), s.get("entry"), s.get("sl"), s.get("tp"), f.get("rejected"),
-                        f.get("setup"), f.get("hour"), ",".join(f.get("triggers") or []), f.get("btc_trend_1d")])
+                        f.get("setup"), f.get("hour"), ",".join(f.get("triggers") or []), f.get("btc_trend_1d"),
+                        f.get("event") or ""])
         return out, ([rows[-1]["outcome_ts"], rows[-1]["sid"]] if rows else cur)
 
     def _equity(self, cur):
