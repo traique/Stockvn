@@ -169,8 +169,34 @@ def child_env(environ, files: dict) -> tuple[dict[str, str], dict[str, list[str]
             env[name] = environ[stock].strip()
             info["shared"].append(stock)
     _share_models(environ, files, env, info)
+    _share_sheets(environ, files, env, info)
     env.update(PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
     return env, info
+
+
+def _share_sheets(environ, files: dict, env: dict, info: dict) -> None:
+    """The stock's spreadsheet and service-account key for an altcoin with none of its own (panel
+    ALT_SHEETS_*, or altcoin/bot.env): the same id; the key as the stock's variable, else the
+    absolute path of the stock's key file (``vnbot.sheets.key_file``, e.g. data/botlab-key.txt) -
+    the two bots then write their own tabs of the one spreadsheet, each on its own."""
+    def own(name: str) -> bool:
+        return name in env or bool(_set_value(files.get(name)))
+
+    if not own("SHEETS_ID") and _set_value(environ.get("SHEETS_ID")):
+        env["SHEETS_ID"] = environ["SHEETS_ID"].strip()
+        info["shared"].append("SHEETS_ID")
+    if own("SHEETS_SA_JSON") or own("SHEETS_SA_FILE"):
+        return
+    if _set_value(environ.get("SHEETS_SA_JSON")):
+        env["SHEETS_SA_JSON"] = environ["SHEETS_SA_JSON"].strip()
+        info["shared"].append("SHEETS_SA_JSON")
+        return
+    from vnbot import sheets
+
+    path = sheets.key_file(environ)
+    if path is not None and path.is_file():
+        env["SHEETS_SA_FILE"] = str(path.resolve())
+        info["shared"].append(f"tệp khoá {path.name}")
 
 
 def _share_models(environ, files: dict, env: dict, info: dict) -> None:

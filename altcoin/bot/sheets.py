@@ -13,13 +13,15 @@ Mỗi dòng có khoá ở cột đầu; con trỏ (khoá cuối đã ghi của t
 trùng. Ghi lỗi (mạng, hạn mức, 5xx) → con trỏ giữ nguyên, lượt sau thử lại, ghi sự kiện WARNING – không làm dừng hay chậm bot
 (luồng riêng, chỉ leader). Mọi ô chữ đi qua eventlog.redact (không khoá, token, URL có mật khẩu). Không lưu nến 1 phút.
 
-Xác thực: service account (SHEETS_SA_JSON = JSON khoá, nguyên văn hoặc base64; SHEETS_ID = id bảng tính; trong Stockvn:
-ALT_SHEETS_ID, ALT_SHEETS_SA_JSON qua allowlist ALT_). Ký JWT RS256 bằng `cryptography` (ccxt kéo theo sẵn) rồi đổi lấy
+Xác thực: service account (SHEETS_SA_JSON = JSON khoá, nguyên văn hoặc base64, hoặc tệp khoá SHEETS_SA_FILE / mặc định
+DATA_DIR/botlab-key.txt|.json – v3.5.2, không phải chép chuỗi dài trên điện thoại; SHEETS_ID = id bảng tính; trong
+Stockvn: ALT_SHEETS_ID, ALT_SHEETS_SA_JSON qua allowlist ALT_, không có thì dùng chung id và tệp khoá của Cổ phiếu). Ký JWT RS256 bằng `cryptography` (ccxt kéo theo sẵn) rồi đổi lấy
 access token; gọi REST v4 bằng requests – không thêm thư viện Google (ổ Botkeep 1 GB). Thiếu biến → tính năng tắt, bot như cũ.
 """
 import base64
 import json
 import logging
+import os
 import threading
 import time
 from .config import cfg
@@ -49,8 +51,30 @@ def _b64url(b):
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
+KEY_FILES = ("botlab-key.txt", "botlab-key.json")
+
+
+def key_text():
+    """Khoá service account dạng chữ: SHEETS_SA_JSON, hoặc nội dung tệp khoá (SHEETS_SA_FILE – tuyệt đối hoặc trong
+    DATA_DIR –, không có thì DATA_DIR/botlab-key.txt rồi .json). (chữ, nguồn) – chữ rỗng khi không có."""
+    if cfg.SHEETS_SA_JSON:
+        return cfg.SHEETS_SA_JSON, "SHEETS_SA_JSON"
+    data = os.path.abspath(cfg.DATA_DIR)
+    if cfg.SHEETS_SA_FILE:
+        path = cfg.SHEETS_SA_FILE if os.path.isabs(cfg.SHEETS_SA_FILE) else os.path.join(data, cfg.SHEETS_SA_FILE)
+    else:
+        path = next((os.path.join(data, n) for n in KEY_FILES if os.path.isfile(os.path.join(data, n))), "")
+    if not path:
+        return "", ""
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            return fh.read().strip(), f"tệp {os.path.basename(path)}"
+    except OSError:
+        return "", f"tệp {os.path.basename(path)} (không đọc được)"
+
+
 def load_sa(raw):
-    """JSON service account từ chuỗi nguyên văn hoặc base64 (một dòng trên panel)."""
+    """JSON service account từ chuỗi nguyên văn hoặc base64 (một dòng trên panel, hoặc tệp tải lên)."""
     raw = (raw or "").strip()
     if not raw:
         return None
@@ -163,18 +187,22 @@ class SheetsExporter:
 
     def __init__(self, bot, client=None):
         self.bot, self.store = bot, bot.store
-        self.enabled = bool(cfg.SHEETS_ID and cfg.SHEETS_SA_JSON)
+        key, source = key_text() if client is None else ("client", "test")
+        self.enabled = bool(cfg.SHEETS_ID and key)
         self.client = client
         self.last_ok, self.last_error, self.last_run, self.written = None, None, 0, {}
+        self.source = source
         self._stop = threading.Event()
         if self.enabled and client is None:
             try:
-                self.client = SheetsClient(cfg.SHEETS_ID, load_sa(cfg.SHEETS_SA_JSON))
+                self.client = SheetsClient(cfg.SHEETS_ID, load_sa(key))
             except Exception as e:
-                self.enabled, self.last_error = False, f"SHEETS_SA_JSON không hợp lệ: {type(e).__name__}"
+                self.enabled, self.last_error = False, f"khoá ({source}) không hợp lệ: {type(e).__name__}"
                 log.warning("Sheets tắt: %s", self.last_error)
+        elif cfg.SHEETS_ID and not key:
+            self.last_error = f"thiếu khoá: SHEETS_SA_JSON hoặc tệp {KEY_FILES[0]}" + (f" – {source}" if source else "")
         if not self.enabled:
-            log.info("Sheets: tắt (thiếu SHEETS_ID / SHEETS_SA_JSON)" if not self.last_error else "Sheets: tắt")
+            log.info("Sheets: tắt (%s)", self.last_error or "thiếu SHEETS_ID")
 
     # ---------- con trỏ
     def _cursor(self):
