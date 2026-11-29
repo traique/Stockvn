@@ -16,13 +16,16 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "3.5.2"
+VERSION = "3.5.3"
 RELEASED = "2026-11-29"
-RELEASE_BUILD = "f6e7b50"          # ghi bởi `python -m bot.version --stamp`
+RELEASE_BUILD = "b6e5719"          # ghi bởi `python -m bot.version --stamp`
 BUILD = RELEASED                   # tương thích các chỗ cũ dùng BUILD
 
 # Mới nhất ở trên: (phiên bản, ngày, các thay đổi – câu ngắn, đọc tốt trên điện thoại)
 NOTES = (
+    ("3.5.3", "2026-11-29", (
+        "Tab alt_signals của Google Sheets thêm cột event (CPI / FOMC khi tín hiệu trong cửa sổ sự kiện) cho báo cáo tuần",
+    )),
     ("3.5.2", "2026-11-29", (
         "Google Sheets: khoá đọc được từ tệp (SHEETS_SA_FILE, mặc định DATA_DIR/botlab-key.txt hoặc .json, base64 hay JSON) – không phải chép chuỗi dài trên điện thoại; trong Stockvn dùng chung id và tệp khoá của Cổ phiếu",
     )),
