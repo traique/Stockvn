@@ -16,13 +16,16 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "3.5.1"
+VERSION = "3.5.2"
 RELEASED = "2026-11-29"
-RELEASE_BUILD = "3a591dd"          # ghi bởi `python -m bot.version --stamp`
+RELEASE_BUILD = "f6e7b50"          # ghi bởi `python -m bot.version --stamp`
 BUILD = RELEASED                   # tương thích các chỗ cũ dùng BUILD
 
 # Mới nhất ở trên: (phiên bản, ngày, các thay đổi – câu ngắn, đọc tốt trên điện thoại)
 NOTES = (
+    ("3.5.2", "2026-11-29", (
+        "Google Sheets: khoá đọc được từ tệp (SHEETS_SA_FILE, mặc định DATA_DIR/botlab-key.txt hoặc .json, base64 hay JSON) – không phải chép chuỗi dài trên điện thoại; trong Stockvn dùng chung id và tệp khoá của Cổ phiếu",
+    )),
     ("3.5.1", "2026-11-29", (
         "Lịch CPI / FOMC (bot/calendar.py, EVENT_DATES để thêm) và luật bóng event_window ±30 phút: chỉ đo, không chặn – bộ tự học xét như mọi luật ứng viên; /status có dòng sự kiện sắp tới",
     )),

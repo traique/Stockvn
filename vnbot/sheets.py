@@ -3,10 +3,13 @@ weekly review on a phone: tabs ``ck_nav``, ``ck_trades``, ``ck_shadow``, ``ck_ai
 ``ck_summary``. The altcoin writes its own tabs of the same spreadsheet (``altcoin/bot/sheets.py``,
 the same design), so one side failing never stops the other.
 
-- ``SHEETS_ID`` (the spreadsheet's id, from its URL) and ``SHEETS_SA_JSON`` (the service
-  account's key file: its JSON, or that JSON in base64). Either missing: the feature is off,
-  said once at start, the bot runs as before. Share the spreadsheet with the account's
-  ``client_email`` (editor).
+- ``SHEETS_ID`` (the spreadsheet's id, from its URL) and the service account's key: the
+  ``SHEETS_SA_JSON`` variable (its JSON, or that JSON in base64), else a key FILE uploaded with
+  the host's file manager (``SHEETS_SA_FILE``, a path absolute or under DATA_DIR; by default
+  ``<DATA_DIR>/botlab-key.txt`` or ``botlab-key.json``, either form) - no long string to copy
+  on a phone. Either missing: the feature is off, said once at start, the bot runs as before.
+  Share the spreadsheet with the account's ``client_email`` (editor). The altcoin uses the same
+  id and key unless it has its own (``vnbot.altcoin_host.child_env``).
 - Auth: an RS256 JWT signed with ``cryptography`` (a dependency of the bot already; no Google
   library, the disk of a small host is short), exchanged at oauth2.googleapis.com for a token
   kept ~50 minutes. Writes: the Sheets REST API with ``requests``; a missing tab is added
@@ -63,13 +66,49 @@ TABS: dict[str, tuple[str, ...]] = {
 
 # ─── settings ────────────────────────────────────────────────────────────────
 
+KEY_FILES = ("botlab-key.txt", "botlab-key.json")   # looked for in DATA_DIR when no variable names the key
+
+
 def sheet_id() -> str:
     return (os.environ.get("SHEETS_ID") or "").strip()
 
 
-def account_json() -> dict | None:
-    """The service account's key, from ``SHEETS_SA_JSON`` (JSON or base64 of it); None when unusable."""
+def data_dir(environ=None) -> Path:
+    env = os.environ if environ is None else environ
+    return Path(env.get("DATA_DIR") or "data").resolve()
+
+
+def key_file(environ=None) -> Path | None:
+    """The key file: ``SHEETS_SA_FILE`` (absolute, or under DATA_DIR), else the first of KEY_FILES
+    in DATA_DIR that exists; None when there is none (or SHEETS_SA_JSON is set: it wins).
+    ``environ``: the environment to read (os.environ by default; the altcoin supervisor passes its own)."""
+    env = os.environ if environ is None else environ
+    if (env.get("SHEETS_SA_JSON") or "").strip():
+        return None
+    base = data_dir(env)
+    named = (env.get("SHEETS_SA_FILE") or "").strip()
+    if named:
+        path = Path(named)
+        return path if path.is_absolute() else base / path
+    return next((base / n for n in KEY_FILES if (base / n).is_file()), None)
+
+
+def _key_text() -> str:
     raw = (os.environ.get("SHEETS_SA_JSON") or "").strip()
+    if raw:
+        return raw
+    path = key_file()
+    if path is None:
+        return ""
+    try:
+        return path.read_text(encoding="utf-8-sig").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def account_json() -> dict | None:
+    """The service account's key (``SHEETS_SA_JSON`` or the key file; JSON or base64 of it); None when unusable."""
+    raw = _key_text()
     if not raw:
         return None
     text = raw
@@ -92,9 +131,16 @@ def why_off() -> str:
     if not sheet_id():
         return "thiếu SHEETS_ID"
     if not (os.environ.get("SHEETS_SA_JSON") or "").strip():
-        return "thiếu SHEETS_SA_JSON"
+        path = key_file()
+        if path is None:
+            return f"thiếu khoá: SHEETS_SA_JSON, hoặc tệp {KEY_FILES[0]} trong thư mục {data_dir().name}/"
+        if not path.is_file():
+            return f"không thấy tệp khoá {path.name} (SHEETS_SA_FILE)"
+        where = f"tệp {path.name}"
+    else:
+        where = "SHEETS_SA_JSON"
     if account_json() is None:
-        return "SHEETS_SA_JSON không phải JSON của service account (cần client_email và private_key)"
+        return f"{where} không phải khoá service account (cần JSON có client_email và private_key, hoặc base64 của nó)"
     return ""
 
 

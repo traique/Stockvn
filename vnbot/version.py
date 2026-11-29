@@ -25,13 +25,17 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "v1.25.1"
+VERSION = "v1.25.2"
 RELEASED = "2026-11-29"
-RELEASE_BUILD = "aa8a100"          # written by `python -m vnbot.version --stamp`
+RELEASE_BUILD = "f42efb5"          # written by `python -m vnbot.version --stamp`
 
 # Newest first: (version, release day, what changed - short lines for a phone).
 # Versions are vMAJOR.MINOR.PATCH; the history before 1.0.0 was dropped on purpose.
 NOTES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("v1.25.2", "2026-11-29", (
+        "Google Sheets: khoá từ tệp data/botlab-key.txt (hoặc .json) tải lên bằng File Manager, không cần dán chuỗi",
+        "Altcoin dùng chung SHEETS_ID và khoá của Cổ phiếu khi không có ALT_SHEETS_* riêng: chỉ cần một biến",
+    )),
     ("v1.25.1", "2026-11-29", (
         "Bộ kiểm định point-in-time (research/pit, ngoài gói): Phòng thủ 2013-11/2026 16,0%/năm, sụt -23%",
         "Khớp kiểm định ngoài 15/10; thành phần HOSE từng phiên (VNDirect), giá VCI, cùng ledger của sổ ảo",

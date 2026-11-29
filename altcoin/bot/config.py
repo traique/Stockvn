@@ -117,6 +117,9 @@ class Config:
     # ---- v3.5: bản sao lên Google Sheets (sheets.py) – thiếu SHEETS_ID / SHEETS_SA_JSON thì tắt ----
     SHEETS_ID = os.getenv("SHEETS_ID", "").strip()
     SHEETS_SA_JSON = os.getenv("SHEETS_SA_JSON", "").strip()        # JSON khoá service account (nguyên văn hoặc base64)
+    # v3.5.2: hoặc tệp khoá (tuyệt đối, hoặc trong DATA_DIR); trống thì tìm DATA_DIR/botlab-key.txt / .json. Trong Stockvn,
+    # không có ALT_SHEETS_* riêng thì bot Cổ phiếu chuyển sang SHEETS_ID và đường dẫn tệp khoá của nó (data/botlab-key.txt)
+    SHEETS_SA_FILE = os.getenv("SHEETS_SA_FILE", "").strip()
     SHEETS_INTERVAL = _i("SHEETS_INTERVAL", 3600)                     # giây giữa hai lượt ghi các tab dữ liệu
     SHEETS_SUMMARY_TIME = (os.getenv("SHEETS_SUMMARY_TIME") or "07:05").strip()   # giờ ghi alt_summary (theo TIMEZONE)
     # v3.3: MIN_RR là mức sàn của TP cố định (TP ≥ 1.2 × MIN_RR × R, cách thoát fixed), KHÔNG phải cổng lọc: theo cách dựng

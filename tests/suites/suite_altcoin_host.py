@@ -313,6 +313,25 @@ t.ok("...not over the altcoin's own (panel ALT_, or altcoin/bot.env; a <...> pla
      env2["OPENROUTER_API_KEY"] == "sk-or-alt" and "NINEROUTER_API_KEY" not in env2
      and env2.get("NINEROUTER_BASE_URL") == stock["ROUTER9_BASE_URL"], info2["shared"])
 
+# The spreadsheet: the stock's id and key for an altcoin with none of its own (v1.25.2)
+_kd = TMP / "sheets-data"
+_kd.mkdir(parents=True, exist_ok=True)
+(_kd / "botlab-key.txt").write_text("ZmFrZQ==", encoding="utf-8")
+env4, info4 = ah.child_env({**stock, "DATA_DIR": str(_kd), "SHEETS_ID": "1sheet"}, {})
+t.ok("sheets: the stock's SHEETS_ID and the absolute path of its key file (data/botlab-key.txt) are passed",
+     env4.get("SHEETS_ID") == "1sheet" and env4.get("SHEETS_SA_FILE") == str((_kd / "botlab-key.txt").resolve())
+     and "SHEETS_SA_JSON" not in env4 and "SHEETS_ID" in info4["shared"], (env4.get("SHEETS_SA_FILE"), info4["shared"]))
+env4, info4 = ah.child_env({**stock, "DATA_DIR": str(_kd), "SHEETS_ID": "1sheet", "SHEETS_SA_JSON": "e30="}, {})
+t.ok("sheets: the stock's SHEETS_SA_JSON is passed as is (the file then unused)",
+     env4.get("SHEETS_SA_JSON") == "e30=" and "SHEETS_SA_FILE" not in env4 and "SHEETS_SA_JSON" in info4["shared"])
+env4, info4 = ah.child_env({**stock, "DATA_DIR": str(_kd), "SHEETS_ID": "1sheet", "ALT_SHEETS_ID": "2alt",
+                            "ALT_SHEETS_SA_JSON": "YWx0"}, {})
+t.ok("sheets: the altcoin's own ALT_SHEETS_* win, nothing of the stock's passed",
+     env4.get("SHEETS_ID") == "2alt" and env4.get("SHEETS_SA_JSON") == "YWx0" and "SHEETS_SA_FILE" not in env4
+     and "SHEETS_ID" not in info4["shared"])
+env4, info4 = ah.child_env({**stock, "DATA_DIR": str(TMP / "no-key-here")}, {})
+t.ok("sheets: nothing set and no key file → nothing passed", not {"SHEETS_ID", "SHEETS_SA_JSON", "SHEETS_SA_FILE"} & set(env4))
+
 # The models: the stock's when the altcoin names none (the stock's own defaults when the stock sets none either)
 from tradingagents.llm_clients.fallback_client import ENDPOINTS  # noqa: E402
 
