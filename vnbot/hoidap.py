@@ -95,6 +95,7 @@ COMMAND_WORDS = (
     ("/dinhgia", ("dinh gia", "dg")),
     ("/camap", ("ca map", "camap", "dong tien ca map")),
     ("/dotbien", ("dot bien khoi luong", "dot bien", "dotbien", "khoi luong dot bien")),
+    ("/top", ("top",)),           # "top trần", "top khối lượng hôm nay"; "TOP" alone is the stock's price
     ("/radar", ("radar",)),
     ("/phantich", ("phan tich day du", "phan tich", "phantich")),
     ("/phanbien", ("phan bien", "phanbien")),
@@ -206,6 +207,10 @@ def route(text: str, known: list[str] | tuple[str, ...] = ()) -> tuple[str, str]
                     return ("/ts", "") if all(w in _TS_TAIL for w in plain_words(arg).split()) else None
                 if command == "/xem" and not arg:
                     return None
+                if command == "/top":
+                    from vnbot import top
+
+                    return ("/top", arg) if arg and top.parse(arg) is not None else None
                 if command in ("/radar", "/dotbien", "/lenh", "/trangthai", "/phienban", "/vikhongmua"):
                     tail = plain_words(arg).split()
                     if all(w in STATUS_WORDS | {"bot", "phien", "toi", "ngay", "bay"} for w in tail):

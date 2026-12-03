@@ -25,13 +25,27 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "v1.25.2"
-RELEASED = "2026-11-29"
-RELEASE_BUILD = "f42efb5"          # written by `python -m vnbot.version --stamp`
+VERSION = "v1.27.0"
+RELEASED = "2026-12-03"
+RELEASE_BUILD = "3419394"          # written by `python -m vnbot.version --stamp`
 
 # Newest first: (version, release day, what changed - short lines for a phone).
 # Versions are vMAJOR.MINOR.PATCH; the history before 1.0.0 was dropped on purpose.
 NOTES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("v1.27.0", "2026-12-03", (
+        "Nến trong phiên: GEX 1h, GEX 30m, gex 15p, GEX 1h 3d - giá đóng, % so với nến trước, cao, thấp, KL",
+        "Khung 5m/10m/15m/30m/1h theo giờ (ATO trong nến đầu, ATC nến cuối); nến đang chạy có ghi; tối đa 5 phiên",
+        "Nguồn nến 1 phút DNSE, lỗi thì VCI; 1m vẫn là 1 tháng của giá nhiều phiên",
+        "Top mới: /top gt (giá trị khớp), /top tang, /top giam (mã khớp từ 1 tỷ); top KL kèm số mã tăng/giảm",
+        "VNINDEX trong phiên: giá hôm nay dựng từ nến phút khi biểu đồ ngày DNSE còn hiện phiên hôm trước",
+    )),
+    ("v1.26.0", "2026-12-03", (
+        "Top toàn thị trường: /top kl (khối lượng), /top tran (mã trần), /top san (mã sàn); nhắn top trần cũng được",
+        "Trần kèm dư mua trần, sàn kèm dư bán sàn, có tên công ty; thêm hose/hnx/upcom hoặc số mã: /top kl hose 30",
+        "Bảng giá VCI cả thị trường (~1.500 mã, 1-2 giây); chưa khớp hay lỗi thì phiên gần nhất của VNDirect",
+        "Gõ mã có giá nay kèm tên công ty, sàn, giá trần/sàn, giá trị khớp; mã trần 🟣, mã sàn 🔵",
+        "Biểu đồ DNSE trễ (chưa có nến hôm nay): mở/cao/thấp/KL lấy từ bảng giá thay vì chỉ có TC",
+    )),
     ("v1.25.2", "2026-11-29", (
         "Google Sheets: khoá từ tệp data/botlab-key.txt (hoặc .json) tải lên bằng File Manager, không cần dán chuỗi",
         "Altcoin dùng chung SHEETS_ID và khoá của Cổ phiếu khi không có ALT_SHEETS_* riêng: chỉ cần một biến",
