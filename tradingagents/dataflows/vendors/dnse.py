@@ -17,6 +17,7 @@ the loader's job, which knows the run date.
 
 from __future__ import annotations
 
+import re
 import time
 from datetime import datetime, timedelta
 
@@ -123,15 +124,25 @@ def minute_rows(data: dict, *, scale: float, index: bool) -> list[dict]:
     return [bars[k] for k in sorted(bars)]
 
 
+FUTURES = re.compile(r"VN30F(?:1M|2M|1Q|2Q)")
+
+
+def is_future(symbol: str) -> bool:
+    """VN30 index futures by their rolling name (VN30F1M: the front month)."""
+    return bool(FUTURES.fullmatch(str(symbol or "").upper()))
+
+
 def fetch_minutes(symbol: str, start_date: str, end_date: str) -> list[dict]:
-    """One-minute bars ``[start_date, end_date]`` (``minute_rows``), prices in VND (index points as they
-    are). The session's ATO match is the 09:15 bar, its ATC the 14:45 bar; their volumes add up to the
-    day's matched volume (checked live 03/12/2026). The 15/30/60-minute feeds of the same API miss the
-    forming bar or the volumes: callers group these. NoMarketDataError when there is none."""
+    """One-minute bars ``[start_date, end_date]`` (``minute_rows``), prices in VND (index points and
+    futures points as they are). The session's ATO match is the 09:15 bar, its ATC the 14:45 bar; their
+    volumes add up to the day's matched volume (checked live 03/12/2026). The 15/30/60-minute feeds of
+    the same API miss the forming bar or the volumes: callers group these. VN30F1M (``is_future``) from
+    the derivative feed. NoMarketDataError when there is none."""
+    future = is_future(symbol)
     is_index = vn_rules.is_index(symbol)
-    code = vn_rules.INDEX_ALIASES.get(symbol, symbol)
+    code = symbol.upper() if future else vn_rules.INDEX_ALIASES.get(symbol, symbol)
     data = http.get_json(
-        f"{OHLC_BASE}/{'index' if is_index else 'stock'}",
+        f"{OHLC_BASE}/{'derivative' if future else 'index' if is_index else 'stock'}",
         vendor=VENDOR,
         # up to now rather than midnight: the index feed answered a fixed "to midnight" with a stale,
         # cut series (03/12/2026: 8 bars, then none, while "to now" had the whole morning)
@@ -140,7 +151,8 @@ def fetch_minutes(symbol: str, start_date: str, end_date: str) -> list[dict]:
         timeout=10.0,
         retries=0,
     )
-    rows = minute_rows(data if isinstance(data, dict) else {}, scale=1 if is_index else PRICE_SCALE, index=is_index)
+    points = is_index or future
+    rows = minute_rows(data if isinstance(data, dict) else {}, scale=1 if points else PRICE_SCALE, index=points)
     if not rows:
         raise NoMarketDataError(symbol, code, f"DNSE has no minute bars between {start_date} and {end_date}")
     return rows

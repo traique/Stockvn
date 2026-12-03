@@ -3,9 +3,9 @@
 At ``RADAR_TIME`` (09:30, Vietnam) on a session day the scheduler scans VN100 plus the
 watchlist on the previous session's closed candle - the signal is scored on yesterday's bar,
 this morning's prices are only the context - and sends one report to the report chats and
-Zoom (``DailyScheduler._radar``); at ``RADAR_NOON_TIME`` (11:30) the same again with the
-morning session's trading as the context, the AI's lines of the morning reused
-(``IntelCache``); ``/radar`` sends it now. Code only, except one block.
+Zoom (``DailyScheduler._radar``); at ``RADAR_NOON_TIME`` (11:30) the noon bulletin of
+``vnbot.radar_noon`` (the morning session as a war report, these stocks against their rules, code
+only); ``/radar`` sends the one of the moment. Code only, except one block.
 
 The score of a stock (0-100, every point explained; ``SCORE_MIN`` to be named):
 
@@ -601,12 +601,17 @@ def _exchange(code: str) -> str | None:
 def report(now: datetime, watchlist, llm=None, *, bars=None, scan_fn=None, morning=_morning, news=None,
            events=ex_dates, exchange=_exchange, score_min: float = SCORE_MIN, noon: bool = False,
            cache: IntelCache | None = None) -> str:
-    """The report at ``now``: the morning one, or with ``noon`` the one at the end of the morning session
-    (the same signal, this morning's trading as the context, the AI's lines from ``cache`` when the
-    morning run kept them). Every data function is replaceable by the tests."""
+    """The report at ``now``: the morning one, or with ``noon`` the bulletin at the end of the morning
+    session (``vnbot.radar_noon``: no AI, ``llm`` and ``cache`` unused). Every data function is
+    replaceable by the tests."""
     from tradingagents.market import vn_rules
     from vnbot import quote
     from vnbot.quote import _vn
+
+    if noon:
+        from vnbot import radar_noon
+
+        return radar_noon.bulletin(now, watchlist, bars=bars, scan_fn=scan_fn)
 
     now = now.astimezone(vn_rules.VN_TZ)
     today = now.strftime("%Y-%m-%d")
@@ -670,11 +675,12 @@ def report(now: datetime, watchlist, llm=None, *, bars=None, scan_fn=None, morni
 
 
 def command(args: str, watchlist, llm=None, now: datetime | None = None, data_dir=None) -> str:
-    """/radar (Telegram and Zoom): the report now (the noon layout from 11:30 on)."""
+    """/radar (Telegram and Zoom): the report now; the noon bulletin during the lunch break of a
+    session day (``NOON_DEFAULT`` to ``NOON_WINDOW_END``)."""
     from tradingagents.market import vn_rules
 
     if (args or "").strip():
         raise ValueError("Dùng: /radar (quét VN100 + watchlist ngay, như bản tin 09:30 và 11:30).")
-    now = now or vn_rules.now_vn()
-    noon = now.astimezone(vn_rules.VN_TZ).strftime("%H:%M") >= NOON_DEFAULT
+    now = (now or vn_rules.now_vn()).astimezone(vn_rules.VN_TZ)
+    noon = vn_rules.is_session_day(now.strftime("%Y-%m-%d")) and NOON_DEFAULT <= now.strftime("%H:%M") < NOON_WINDOW_END
     return report(now, watchlist, llm, noon=noon, cache=IntelCache(data_dir) if data_dir else None)
