@@ -6,6 +6,8 @@ Hướng dẫn chạy TradingAgents VN liên tục trên Botkeep (hoặc bất k
 - **Bot Telegram**: `/phantich`, `/phanbien`, `/nhanh`, `/dinhgia`, `/theodoi`, `/trangthai`, `/id`. Zoom Team Chat ngang hàng (tuỳ chọn), cùng bộ lệnh (mục **Lệnh trên Telegram và Zoom**).
 - **Người đồng hành, không cần nhớ lệnh** (v1.24.0): nhắn tự nhiên trên Telegram/Zoom. Lời thường nghĩa là lệnh nào thì bot chạy ngay lệnh đó, không AI (`soi FPT`, `định giá FPT`, `FPT sao rồi?`, `giá FPT bao nhiêu`, `danh mục`, `vì sao chưa mua`, `radar`...); câu hỏi ý kiến (`FPT có nên mua không?`, `tôi đang lỗ VCB, nên làm gì?`, hoặc `/hoi ...`) được trả lời theo số liệu của bot bằng **1 lượt AI**, nhớ hội thoại 2 ngày; không có AI thì trả lời bằng số liệu. `/xem FPT` gộp tất cả về một mã lên một thẻ; `/ts mua ...`, `/stv quet`, `/bot lenh` là cách gõ gộp của `/tsmua`, `/stvquet`, `/lenh`; gõ sai lệnh bot gợi ý lệnh gần nhất; trả lời về một mã đang giữ luôn kèm vị thế. Xem mục **Người đồng hành: hỏi đáp**.
 - **Giá đóng cửa 14:46** (v1.24.0): sau ATC bot kiểm tra thêm một lượt trên giá đóng cửa đã chốt - mã chạm stop/T1/T2/sàn được báo ngay, không đợi báo cáo 15:30. Ngày nghỉ lễ bot im lặng cả ngày (mọi pha phiên là đóng cửa).
+- **Nến trong phiên** (v1.27.0): `GEX 1h`, `GEX 30m`, `gex 15p`, `GEX 1h 3d` trả nến 5m/10m/15m/30m/1h của phiên (thêm `3d` cho 3 phiên, tối đa 5): mỗi nến giá đóng, % so với nến trước, cao, thấp, khối lượng; nến đang chạy có ghi. Từ nến 1 phút DNSE (VCI khi DNSE lỗi), không gọi AI. VNINDEX trong phiên nay đúng giá hôm nay cả khi biểu đồ ngày của DNSE còn trễ. Xem mục **Nến trong phiên**.
+- **Top khối lượng, giá trị, tăng/giảm, trần, sàn** (v1.26.0, gt/tăng/giảm từ v1.27.0): `/top kl`, `/top gt`, `/top tang`, `/top giam`, `/top tran`, `/top san` (hoặc nhắn `top trần`, `top tăng`, `top giá trị`) trả danh sách toàn thị trường từ bảng giá VCI: mã khớp nhiều nhất (khối lượng hoặc tiền), tăng/giảm mạnh nhất (mã khớp từ 1 tỷ), mã đang trần kèm dư mua trần, mã đang sàn kèm dư bán sàn, có tên công ty; thêm `hose`/`hnx`/`upcom` hoặc số mã (`/top kl hose 30`). Tin giá khi gõ mã (`GEE`) nay kèm tên công ty, sàn, giá trần/sàn và giá trị khớp. Không gọi AI. Xem mục **Top khối lượng, giá trị, tăng/giảm, trần, sàn**.
 - **Đột biến khối lượng, soi nhanh một mã, dòng tiền cá mập** (v1.20.0): `/dotbien` liệt kê các mã có khối lượng phiên từ 150% trung bình 20 phiên trên toàn thị trường; `/soi FPT` trả thẻ giá/trần/sàn, khối lượng so MA20, khối ngoại, P/B, điểm RS, tiêu chí SEPA/CANSLIM, dòng tiền cá mập và nhận định nhanh; `/camap FPT` đọc lệnh lớn mua/bán chủ động theo tick khớp lệnh. Không gọi AI. Xem mục **Đột biến khối lượng, soi nhanh, cá mập**.
 - **Radar sáng** (v1.23.0): 09:30 mỗi ngày giao dịch và lại lúc 11:30 khi kết thúc phiên sáng, bot quét VN100 + watchlist trên nến ngày hôm trước, chấm điểm 0-100 và gửi các mã ở điểm uốn kỹ thuật kèm "Tai mắt" (một lượt AI đọc số liệu và tin, lỗi thì dùng số liệu VCI), tin mới của CafeF, Vietstock, VnEconomy, checklist và quân lệnh. `/radar` chạy ngay. Xem mục **Radar sáng**.
 - **Giá coin nhiều ngày** (v1.22.0): `alt btc 7d`, `alt btc eth 14d`, `alt sol 1m` trả giá đóng cửa từng ngày trên OKX (nến ngày UTC), % mỗi ngày, khối lượng USDT, thay đổi cả kỳ, cao/thấp.
@@ -144,8 +146,9 @@ Botkeep tự đặt `SERVER_PORT`; chạy nơi khác thì dùng `PORT` hoặc `A
 
 | Lệnh | Việc |
 |---|---|
-| `FPT` · `fpt hpg` · `giá FPT` · `VNINDEX` | **Giá realtime**, gõ mã là có (không cần lệnh, tối đa 5 mã; chỉ số VNINDEX/VNI, VN30, HNX, HNX30, UPCOM). Trong giờ giao dịch: giá khớp gần nhất (DNSE) lúc gửi tin, kèm tên phiên (ATO, đang khớp lệnh, nghỉ trưa, ATC); ngoài giờ: giá đóng cửa phiên gần nhất, ghi ngày phiên nếu không phải hôm nay. Kèm +/- và % so với tham chiếu, mở/cao/thấp, khối lượng. Tin có chữ khác (`FPT có nên mua`) vẫn nhận bảng lệnh |
+| `FPT` · `fpt hpg` · `giá FPT` · `VNINDEX` | **Giá realtime**, gõ mã là có (không cần lệnh, tối đa 5 mã; chỉ số VNINDEX/VNI, VN30, HNX, HNX30, UPCOM). Trong giờ giao dịch: giá khớp gần nhất (DNSE) lúc gửi tin, kèm tên phiên (ATO, đang khớp lệnh, nghỉ trưa, ATC); ngoài giờ: giá đóng cửa phiên gần nhất, ghi ngày phiên nếu không phải hôm nay. Kèm +/- và % so với tham chiếu, mở/cao/thấp, khối lượng; từ v1.26.0 thêm tên công ty, sàn, giá trần/sàn và giá trị khớp (bảng giá VCI). Tin có chữ khác (`FPT có nên mua`) vẫn nhận bảng lệnh |
 | `FPT 7d` · `FPT 14d` · `fpt hpg 7d` · `FPT 2w` · `VNINDEX 1m` · `giá FPT 7 ngày` | **Giá nhiều phiên**: N phiên giao dịch gần nhất (`d`/ngày/phiên: 1 phiên, `w`/tuần: 5, `m`/tháng: 22; tối đa 60 phiên, 5 mã), mới nhất trước. Mỗi phiên: giá đóng cửa khớp thực tế (VNDirect, chưa điều chỉnh), % so với tham chiếu của chính phiên đó như bảng giá, khối lượng khớp; phiên có tham chiếu bị sàn điều chỉnh ghi `GDKHQ`. Đầu khối: thay đổi cả kỳ so với tham chiếu của phiên đầu (qua ngày GDKHQ thì chỉ ghi % cộng dồn theo tham chiếu, không tính phần chia cổ tức), cao/thấp nhất kèm ngày, KL trung bình. Trong giờ giao dịch phiên hôm nay là giá khớp gần nhất của DNSE, ghi `(đang khớp)`. Chỉ số và khi VNDirect lỗi: nến DNSE đã điều chỉnh cổ tức/thưởng, có ghi chú |
+| `GEX 1h` · `GEX 30m` · `gex 15p` · `gex 30 phút` · `GEX 1h 3d` · `VNINDEX 1h` | **Nến trong phiên** (v1.27.0): nến 5m, 10m, 15m, 30m, 1h theo giờ đồng hồ (`h`/`g`/giờ, `m`/`p`/phút; `5m` `10m` `15m` `30m` là phút, `1m`, `6m` vẫn là số tháng), mới nhất trước: giá đóng, % so với nến trước, cao, thấp, khối lượng; thêm `3d` để xem 3 phiên (tối đa 5). Xem mục **Nến trong phiên** |
 | `alt btc` · `/alt btc` · `alt eth sol` | **Giá coin realtime** trên OKX (hợp đồng USDT-SWAP, không có thì spot USDT): giá, % 24h, cao/thấp/khối lượng 24h, tối đa 5 coin. `/alt btc` kèm bối cảnh BTC của bot Altcoin. Chạy cả khi Altcoin tắt |
 | `alt btc 7d` · `alt btc eth 14d` · `alt sol 2w` · `alt btc 1m` · `alt btc 7 ngày` | **Giá coin nhiều ngày** trên OKX (hợp đồng USDT-SWAP, không có thì spot USDT): N ngày gần nhất (`d`/ngày: 1 ngày lịch, crypto giao dịch cả cuối tuần; `w`/tuần: 7; `m`/tháng: 30; tối đa 90 ngày, 5 coin), mới nhất trước. Mỗi ngày: giá đóng cửa nến ngày UTC (mở 07:00 giờ VN), % so với ngày trước, khối lượng USDT; nến hôm nay còn chạy ghi `(đang chạy)`. Đầu khối: thay đổi cả kỳ so với giá đóng cửa ngày trước kỳ, cao/thấp nhất kèm ngày, KL trung bình. Không qua bot Altcoin, chạy cả khi Altcoin tắt |
 | `soi FPT` · `định giá FPT` · `FPT sao rồi?` · `giá FPT bao nhiêu` · `danh mục` · `vì sao chưa mua FPT` · `radar` | **Lời thường nghĩa là lệnh** (v1.24.0): bot chạy ngay lệnh tương ứng (`/soi`, `/dinhgia`, `/xem`, `/gia`, `/ts`, `/vikhongmua`, `/radar`...), không gọi AI. Xem mục **Người đồng hành: hỏi đáp** |
@@ -158,6 +161,7 @@ Botkeep tự đặt `SERVER_PORT`; chạy nơi khác thì dùng `PORT` hoặc `A
 | `/nhanh FPT` | Chỉ quyết định của Quant Engine, không gọi AI (vài giây) |
 | `/soi FPT` (hoặc `/phantichnhanh`) | **Soi nhanh một mã**, không gọi AI (5-20 giây): giá khớp, tham chiếu/trần/sàn, khối lượng so MA20, khối ngoại mua/bán/ròng (CP), giá trị và khối lượng trung bình 20 phiên, P/B, điểm RS, SEPA bắt buộc, CANSLIM, dòng tiền cá mập, nhận định nhanh. Xem mục **Đột biến khối lượng, soi nhanh, cá mập** |
 | `/radar` | **Radar sáng** ngay bây giờ: bản tin 09:30 hoặc, từ 11:30, bản kết thúc phiên sáng (xem mục **Radar sáng**), quét 1-2 phút, một lượt AI cho mỗi mã đạt chuẩn một ngày |
+| `/top kl` · `/top gt` · `/top tang` · `/top giam` · `/top tran` · `/top san` · `/top kl hose 30` (hoặc `top trần`, `top tăng`) | **Top toàn thị trường** (v1.26.0; gt, tăng, giảm từ v1.27.0), không gọi AI (2-5 giây): khối lượng khớp, giá trị khớp lớn nhất, tăng/giảm mạnh nhất (mã khớp từ 1 tỷ), mã đang ở giá trần (kèm dư mua trần), mã đang ở giá sàn (kèm dư bán sàn), có tên công ty; `/topkl` `/topgt` `/toptang` `/topgiam` `/toptran` `/topsan` là cách gõ liền. Xem mục **Top khối lượng, giá trị, tăng/giảm, trần, sàn** |
 | `/dotbien` · `/dotbien 200` | **Danh sách đột biến khối lượng** toàn thị trường: khối lượng khớp của phiên ≥ 150% (hoặc ngưỡng khác, 110-1000) trung bình 20 phiên trước, xếp theo tỷ lệ; chỉ mã có thanh khoản trung bình từ 1 tỷ/phiên |
 | `/camap FPT` | **Dòng tiền cá mập** của phiên: lệnh khớp chủ động gộp theo tick, chia cá mập (≥ 1 tỷ/lệnh), sói (200 triệu – 1 tỷ), cừu; mua ròng hay bán ròng, có xác nhận nhịp giá không, 5 lệnh lớn nhất |
 | `/dinhgia FPT` · `/dinhgia` (gõ tắt `/dg`) | **Định giá bot tự tính** của một mã (vùng Rẻ/Hợp lý/Đắt, MOS, Bear/eab/Base/Bull, độ tin cậy, có gì đổi so với lần xem trước) · bảng các mã theo dõi xếp theo MOS. Xem mục **Định giá bot tự tính** |
@@ -203,11 +207,13 @@ Một bộ lệnh, một bộ xử lý, cùng câu trả lời. Telegram gõ có
 | Gõ gộp | `/ts mua FPT 100 56300` · `/stv quet` · `/bot lenh` | `ts mua FPT 100 56300` · `stv quet` | `/vnbot ts mua FPT 100 56300` |
 | Giá realtime | `FPT` · `fpt hpg` (gõ mã, không cần `/`) | `FPT` · `fpt hpg` | `/vnbot FPT` |
 | Giá nhiều phiên | `FPT 7d` · `fpt hpg 14d` | `FPT 7d` | `/vnbot FPT 7d` |
+| Nến trong phiên | `GEX 1h` · `GEX 30m` · `GEX 1h 3d` | `GEX 1h` | `/vnbot GEX 1h` |
 | Giá coin (OKX) | `alt btc` · `/alt btc` · `alt eth sol` | `alt btc` | `/vnbot alt btc` |
 | Giá coin nhiều ngày | `alt btc 7d` · `/alt btc eth 14d` | `alt btc 7d` | `/vnbot alt btc 7d` |
 | Phân tích đầy đủ | `/phantich FPT [YYYY-MM-DD]` (kèm file HTML) | `phantich FPT` (kèm link web) | `/vnbot phantich FPT` |
 | Quyết định Quant | `/nhanh FPT` | `nhanh FPT` | `/vnbot nhanh FPT` |
 | Soi nhanh, đột biến KL, cá mập | `/soi FPT` · `/dotbien` · `/camap FPT` | `soi FPT` · `dotbien` · `camap FPT` | `/vnbot soi FPT` · `/vnbot dotbien` |
+| Top KL, GT, tăng/giảm, trần, sàn | `/top kl` · `/top gt` · `/top tang` · `/top tran` · `top trần` | `top kl` · `top tang` | `/vnbot top tran` |
 | Radar sáng | `/radar` | `radar` | `/vnbot radar` |
 | Định giá bot tự tính | `/dinhgia FPT` · `/dinhgia` · `/dg FPT` | `dinhgia FPT` · `dg FPT` | `/vnbot dinhgia FPT` |
 | AI phản biện | `/phanbien FPT` | `phanbien FPT` | `/vnbot phanbien FPT` |
@@ -292,6 +298,59 @@ Lãi chủ yếu từ khoản khác, giá nằm dưới EMA20: đây là cú b�
 **Checklist papa**: A nến rút chân, B phân kỳ, C thanh khoản, E tin hỗ trợ (AI), G giá trên cả EMA20 và MA50. **Quân lệnh** là luật: mua thăm dò 5% NAV ở 2-3% trên hỗ trợ, chỉ khi đóng cửa giữ hỗ trợ và volume ≥ 1,5× MA20; stop 2% dưới hỗ trợ; mục tiêu EMA20 (kháng cự nếu EMA20 thấp hơn vùng mua); R:R từ các mức đó, giá theo bước giá của sàn. Ngày GDKHQ trong 45 ngày (sự kiện VCI) được nêu kèm số chia để không đọc nhầm phần giá giảm.
 
 Bot giao dịch và Quant Engine không đọc bản tin này.
+
+### Top khối lượng, giá trị, tăng/giảm, trần, sàn (v1.26.0, không gọi AI)
+
+Sáu danh sách của toàn thị trường (HOSE, HNX, UPCoM; chỉ cổ phiếu, không ETF hay chứng quyền), cùng trên Telegram và Zoom, đọc từ **bảng giá VCI** của mọi mã niêm yết (khoảng 1.500 mã, 4 yêu cầu, 1-2 giây; lần đầu sau khởi động thêm vài giây tải danh sách niêm yết, giữ một ngày):
+
+| Gõ | Danh sách |
+|---|---|
+| `/top` · `/top kl` · `/topkl` · `top khối lượng` | 20 mã khớp nhiều cổ phiếu nhất của phiên: giá, % so với tham chiếu, khối lượng, giá trị khớp, tên công ty; dòng cuối đếm số mã tăng, giảm, trần, sàn |
+| `/top gt` · `/topgt` · `top giá trị` (v1.27.0) | 20 mã khớp nhiều tiền nhất (giá trị khớp của bảng giá) |
+| `/top tang` · `/toptang` · `top tăng` (v1.27.0) | 20 mã tăng mạnh nhất theo % so với tham chiếu, chỉ mã khớp từ **1 tỷ đồng** (một mã UPCoM khớp 100 cổ phiếu ở giá trần không lên đầu danh sách) |
+| `/top giam` · `/topgiam` · `top giảm` (v1.27.0) | 20 mã giảm mạnh nhất, cùng điều kiện 1 tỷ |
+| `/top tran` · `/toptran` · `top trần` · `top tăng trần` | Mọi mã đang ở **giá trần** 🟣, khớp nhiều nhất trước, kèm **dư mua** (lệnh mua chờ ở giá trần); đếm theo sàn |
+| `/top san` · `/topsan` · `top sàn` · `top giảm sàn` | Mọi mã đang ở **giá sàn** 🔵, kèm **dư bán** (lệnh bán chờ ở giá sàn) |
+
+- Thêm sàn giao dịch để thu hẹp (`/top kl hose`, `/top tang upcom`, `top trần upcom`, `top sàn HNX`) và một số để đổi độ dài (`/top kl 30`, tối đa 40; danh sách trần/sàn quá dài thì các mã còn lại ghi một dòng). `top kl sàn HOSE` hiểu "sàn" là sàn giao dịch; `top sàn HOSE` là các mã giá sàn trên HOSE.
+- Trong giờ giao dịch là phiên đang chạy (ghi giờ và pha phiên); ngoài giờ là phiên cuối của bảng giá, ghi ngày. Bảng giá chưa có khớp lệnh (sáng sớm khi bảng giá đã sang phiên mới) hoặc không trả lời thì bot dùng phiên gần nhất VNDirect đã đăng và nói rõ.
+- `top tăng trần` là danh sách mã trần, `top tăng` là danh sách tăng mạnh; `top giảm sàn` là mã sàn, `top giảm` là giảm mạnh.
+- Chỉ mã đã khớp trong phiên được tính. Một danh sách vừa tải được dùng lại 20 giây trong phiên (60 giây ngoài giờ), nên `/top kl` rồi `/top tran` không tải lại.
+- `TOP` cũng là một mã trên UPCoM: gõ `TOP` hoặc `giá TOP` (không có `/`) vẫn là giá mã đó; `/top hpg`, `/top 7d` vẫn là tra giá như trước. Trên Zoom, nơi mọi tin đều có `/`, gõ `giá TOP` để xem giá mã TOP.
+
+**Tin giá khi gõ mã** (`GEE`, `fpt hpg`) dùng thêm bảng giá VCI (một yêu cầu cho mọi mã trong tin, chạy song song với DNSE):
+
+```
+💹 Giá realtime lúc 10:50 03/12 (đang khớp lệnh)
+🔴 GEE: 59.000 -1.500 (-2,48%)
+   CTCP Điện lực Gelex · HOSE
+   TC 60.500 · Trần 64.700 · Sàn 56.300
+   Mở 60.500 · Cao 60.800 · Thấp 58.600 · KL 360.700 · GT 21,39 tỷ
+```
+
+Tên công ty viết gọn như bảng giá (`CTCP`, `NH TMCP`, `TCT`), kèm sàn. Mã đang ở giá trần là 🟣 kèm chữ "trần", giá sàn 🔵 "sàn". Khi biểu đồ DNSE chưa có nến hôm nay, mở/cao/thấp/KL lấy từ bảng giá; trong phiên mà DNSE chưa có gì của hôm nay thì giá khớp của bảng giá; DNSE không trả lời thì giá của bảng giá. Bảng giá lỗi thì tin như trước, tên công ty từ danh sách niêm yết đã lưu. Chỉ số (VNINDEX...) không có trên bảng giá này nên không đổi.
+
+**Chỉ số trong phiên** (v1.27.0): khi biểu đồ ngày của DNSE chưa có nến hôm nay (sáng 03/12/2026 VNINDEX còn hiện giá đóng cửa hôm trước, ghi `phiên 02/12`), bot dựng nến hôm nay từ nến 1 phút: giá, mở/cao/thấp, khối lượng của phiên đang chạy, so với đóng cửa phiên trước. Cả `VNINDEX 3d` cũng có phiên hôm nay. Nến phút lỗi thì như trước.
+
+### Nến trong phiên: GEX 1h, GEX 30m (v1.27.0, không gọi AI)
+
+Gõ mã kèm khung nến, cùng trên Telegram và Zoom: `GEX 1h`, `GEX 30m`, `gex 15p`, `gex 30 phút`, `fpt hpg 15m`, `VNINDEX 1h`. Khung có sẵn: 5m, 10m, 15m, 30m, 1h (`h`, `g`, `giờ`, `tiếng` là giờ; `m`, `p`, `ph`, `phút` là phút). Chữ `m` là phút chỉ với `5m`, `10m`, `15m`, `30m`, `60m`; số khác (`1m`, `3m`, `6m`) vẫn là số tháng của **giá nhiều phiên** như trước (`VNINDEX 1m` = 22 phiên). Thêm số phiên để xem nhiều ngày: `GEX 1h 3d` (tối đa 5 phiên).
+
+```
+🕐 Nến 1h · lúc 11:25 03/12 (đang khớp lệnh)
+
+🔴 GEX: 18.700 -350 (-1,84%)
+   CTCP Tập đoàn Gelex · HOSE
+   TC 19.050 · Cao 19.100 (09:00) · Thấp 18.600 (10:00) · KL 3,79 triệu
+   11:00  18.700 🟡 0,00% · Cao 18.800 · Thấp 18.650 · KL 503.500 (đang chạy)
+   10:00  18.700 🔴 -0,27% · Cao 18.900 · Thấp 18.600 · KL 1,85 triệu
+   09:00  18.750 🔴 -1,57% · Cao 19.100 · Thấp 18.750 · KL 1,43 triệu
+```
+
+- Nến xếp theo giờ đồng hồ: nến 1h là 09:00, 10:00, 11:00 (tới 11:30), 13:00, 14:00; nến đầu phiên gồm khớp ATO (09:15), nến cuối gồm khớp ATC (14:45). Mới nhất trước; nến còn đang khớp ghi `(đang chạy)` (giờ nghỉ trưa và sau ATC thì không).
+- % mỗi nến so với giá đóng của nến trước; nến đầu phiên so với tham chiếu (bảng giá VCI, đúng cả ngày GDKHQ). Dòng đầu: giá, +/- và % cả phiên, tên công ty, trần 🟣 / sàn 🔵 như tin giá; dòng sau: tham chiếu, cao/thấp của phiên kèm giờ, tổng khối lượng.
+- Nhiều phiên (`GEX 1h 3d`): mỗi phiên một dòng `📆 dd/mm` (giá đóng, % so với phiên trước, KL) rồi các nến của phiên đó. Một tin hiện tối đa 60 nến (chia đều cho các mã), còn lại ghi số nến cũ hơn. Phiên trước hôm nay so với giá đóng cửa phiên trước nó theo nến phút (ngày GDKHQ cũ không được điều chỉnh).
+- Ngoài giờ là phiên gần nhất, ghi ngày. Nguồn: nến 1 phút của DNSE (một yêu cầu), DNSE lỗi thì của VCI. Nến 2h, 4h chưa hỗ trợ: bot nhắc các khung có.
 
 ### Đột biến khối lượng, soi nhanh, cá mập (v1.20.0, không gọi AI)
 
@@ -898,7 +957,7 @@ python tests/run_all.py -v web   # in chi tiết một bộ
 pytest -q                        # hoặc chạy qua pytest
 ```
 
-Kết quả `36/36 bộ đạt` là an toàn để cập nhật. Có ❌ thì đừng upload: dòng `FAIL ...` cho biết kiểm tra nào hỏng. Thiếu `httpx` thì các bộ web bị bỏ qua (⏭️) và bộ `version` bỏ phần web, không tính là lỗi.
+Kết quả `44/44 bộ đạt` là an toàn để cập nhật. Có ❌ thì đừng upload: dòng `FAIL ...` cho biết kiểm tra nào hỏng. Thiếu `httpx` thì các bộ web bị bỏ qua (⏭️) và bộ `version` bỏ phần web, không tính là lỗi.
 
 | Bộ | Kiểm tra |
 |---|---|
@@ -907,7 +966,8 @@ Kết quả `36/36 bộ đạt` là an toàn để cập nhật. Có ❌ thì đ
 | `factor` | Chiến lược Phòng thủ: lệnh khớp phiên sau, tỷ trọng đều, khối lượng theo NAV thị trường |
 | `fixes_round1`, `fixes_round2`, `catchup` | Các lỗi đã sửa: sổ thật khi có cổ tức/thưởng, NAV theo giá thị trường, hiệu chỉnh tham số, nến trễ, cảnh báo VNINDEX, chạy bù phiên |
 | `stv`, `stv_catchup`, `stv_morning` | Siêu tín hiệu: lấy tín hiệu lịch sự, sổ ảo so sánh, bản tin sáng, tài khoản thật riêng, gửi Zoom rồi Telegram |
-| `quote` | Gõ mã là có giá (v1.19.0) và giá nhiều phiên (v1.21.0): tin nào là tra giá, `7d`/`14D`/`2w`/`1m`/`7 ngày`, giá khớp thực tế từng phiên với tham chiếu của phiên, ngày GDKHQ (% cộng dồn, không trừ phần chia cổ tức), trong phiên (tick + nến đang chạy), chỉ số, VNDirect lỗi thì DNSE, mã lạ, quá 60 phiên, mã mới niêm yết, Telegram và Zoom |
+| `quote` | Gõ mã là có giá (v1.19.0) và giá nhiều phiên (v1.21.0): tin nào là tra giá, `7d`/`14D`/`2w`/`1m`/`7 ngày`, giá khớp thực tế từng phiên với tham chiếu của phiên, ngày GDKHQ (% cộng dồn, không trừ phần chia cổ tức), trong phiên (tick + nến đang chạy), chỉ số, VNDirect lỗi thì DNSE, mã lạ, quá 60 phiên, mã mới niêm yết, Telegram và Zoom; nến trong phiên (v1.27.0, nến phút giả lập): `1h`/`30m`/`30p`/`30 phút`/`1 giờ`, `1m` vẫn là tháng, gộp nến theo giờ (ATO, ATC), nến đang chạy, nghỉ trưa, nhiều phiên, cắt bớt nến, tham chiếu của bảng giá, DNSE lỗi thì VCI, khung chưa hỗ trợ; VNINDEX trong phiên từ nến phút khi biểu đồ ngày trễ |
+| `top` | Top khối lượng, giá trị, tăng/giảm, trần, sàn (v1.26.0, v1.27.0, bảng giá VCI và VNDirect giả lập): đọc lệnh (`kl`/`khối lượng`/`gt`/`giá trị`/`tăng`/`giảm`/`trần`/`tăng trần`/`sàn`/`giảm sàn`, sàn giao dịch, số mã; "sàn HOSE"), chỉ cổ phiếu đã khớp, xếp theo khối lượng, giá trị, % (lọc 1 tỷ), dư mua trần / dư bán sàn, đếm theo sàn, cắt danh sách, trong phiên và ngoài giờ, VNDirect khi bảng giá chưa khớp hay lỗi, dùng lại 20 giây, lời thường (`top trần`), `TOP` vẫn là giá mã, Telegram/Zoom, trang /docs; tin giá kèm tên công ty, sàn, trần/sàn, bù nến DNSE trễ |
 | `version` | Số phiên bản trên web và Telegram/Zoom, mã bản dựng, báo khi cập nhật |
 | `hoidap` | Người đồng hành (v1.24.0): tin nào là câu hỏi, mã trong câu, lời thường nghĩa là lệnh (`route`: 28 câu mẫu, câu hỏi ý kiến để lại cho AI), thẻ `/xem`, khối bối cảnh (giá, Quant Engine, định giá, vị thế Tài sản, cảnh báo, phiên; nguồn lỗi thành một dòng), một lượt AI kèm bộ nhớ hội thoại, trả lời bằng số liệu khi không có AI, định tuyến Telegram/Zoom (`soi fpt` không bị đọc thành hai mã, `/hoi`, `/start`, gõ gộp `/ts mua`, gợi ý lệnh gõ sai, Zoom `/hôm nay...` không bị đọc thành `/hoi`, vị thế kèm theo tra giá, `HOIDAP=0`) |
 | `intraday_close` | Lượt kiểm tra giá đóng cửa 14:46 (v1.24.0): một lần mỗi phiên, nhãn "giá đóng cửa", không lặp mức đã báo trong phiên, công tắc, ngày nghỉ lễ im lặng |
