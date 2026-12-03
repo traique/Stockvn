@@ -301,7 +301,105 @@ t.ok("a stock listed for fewer sessions than asked: its sessions, no change with
 bot._handle(msg(111, 111, "fpt 2d"))
 t.ok("Telegram 'fpt 2d': the sessions", last(111).startswith("📅 Giá 2 phiên gần nhất"), last(111)[:80])
 
-# ── 7. the docs page lists it ──
+# ── 7. VCI's price board (v1.26.0): the company's name, exchange, ceiling/floor, the chart's late bar ──
+BOARD = {}
+BOARD_ASKED = []
+
+
+def fake_board(codes):
+    BOARD_ASKED.append(list(codes))
+    if "DOWN" in BOARD:
+        raise VendorUnavailableError("VCI request failed: timeout")
+    if "SLOW" in BOARD:
+        time.sleep(1.5)
+    return {c: BOARD[c] for c in codes if c in BOARD}
+
+
+def board_row(day, price, ref, ceiling, floor, **extra):
+    row = {"price": price, "ref": ref, "exchange": "HOSE", "volume": 1_234_500.0, "ceiling": ceiling, "floor": floor,
+           "open": 45_500.0, "high": 46_100.0, "low": 45_000.0, "value": 56_300_000_000.0, "day": day,
+           "name": "Công ty Cổ phần FPT", "short_name": "FPT Corp", "bid1": None, "ask1": None}
+    row.update(extra)
+    return row
+
+
+quote._board = fake_board
+TICKS[("FPT", "2026-11-20")] = 45_300
+BOARD["FPT"] = board_row("2026-11-20", 45_300.0, 45_700.0, 48_900.0, 42_550.0)
+BOARD_ASKED.clear()
+r = quote.stocks_reply("FPT VNINDEX", now=at("2026-11-20", 10, 32))
+lines = r.splitlines()
+t.ok("board: the company's name shortened (CTCP) and its exchange under the price", lines[1] == "🔴 FPT: 45.300 -400 (-0,88%)"
+     and lines[2] == "   CTCP FPT · HOSE", r)
+t.ok("...the reference, ceiling, floor on a line; DNSE's session figures and the board's value on the next",
+     lines[3] == "   TC 45.700 · Trần 48.900 · Sàn 42.550"
+     and lines[4] == "   Mở 45.600 · Cao 46.000 · Thấp 44.650 · KL 15,67 triệu · GT 56,30 tỷ", r)
+t.ok("...one request for the stocks of the message, the index not asked; the index's lines unchanged",
+     BOARD_ASKED == [["FPT"]] and lines[5].startswith("🔴 VNINDEX: 1.688,79 điểm") and "Trần" not in lines[6], (BOARD_ASKED, r))
+
+# the reported case: a match today, DNSE's chart without today's bar - the board's open/high/low/volume
+TICKS[("FPT", "2026-11-23")] = 45_900
+BOARD["FPT"] = board_row("2026-11-23", 45_900.0, 45_000.0, 48_150.0, 41_850.0)
+r = quote.stocks_reply("fpt", now=at("2026-11-23", 10, 40))
+t.ok("DNSE's chart late (no bar today): open/high/low/volume from the board, not the reference alone",
+     r.splitlines()[1:] == ["🟢 FPT: 45.900 +900 (+2,00%)", "   CTCP FPT · HOSE", "   TC 45.000 · Trần 48.150 · Sàn 41.850",
+                            "   Mở 45.500 · Cao 46.100 · Thấp 45.000 · KL 1,23 triệu · GT 56,30 tỷ"], r)
+del TICKS[("FPT", "2026-11-23")]
+r = quote.stocks_reply("fpt", now=at("2026-11-23", 10, 40))
+t.ok("in the session, DNSE with nothing of today (no tick, no bar): the board's match and reference",
+     r.splitlines()[1] == "🟢 FPT: 45.900 +900 (+2,00%)" and "phiên" not in r.splitlines()[1], r)
+r = quote.stocks_reply("fpt", now=at("2026-11-23", 8, 40))
+t.ok("...not before the open: the last close with its date, the board of another session adds the name only",
+     r.splitlines()[1] == "🔴 FPT: 45.000 -700 (-1,53%) · phiên 20/11" and r.splitlines()[2] == "   CTCP FPT · HOSE"
+     and "Trần" not in r, r)
+
+# the ceiling and the floor, as the board's colours
+TICKS[("FPT", "2026-11-20")] = 48_900
+BOARD["FPT"] = board_row("2026-11-20", 48_900.0, 45_700.0, 48_900.0, 42_550.0)
+r = quote.stocks_reply("FPT", now=at("2026-11-20", 10, 32))
+t.ok("at the ceiling: 🟣 and 'trần'", r.splitlines()[1] == "🟣 FPT: 48.900 +3.200 (+7,00%) · trần", r)
+TICKS[("FPT", "2026-11-20")] = 42_550
+BOARD["FPT"] = board_row("2026-11-20", 42_550.0, 45_700.0, 48_900.0, 42_550.0)
+r = quote.stocks_reply("FPT", now=at("2026-11-20", 10, 32))
+t.ok("at the floor: 🔵 and 'sàn'", r.splitlines()[1] == "🔵 FPT: 42.550 -3.150 (-6,89%) · sàn", r)
+
+# DNSE down: the board's price; the board down: as before, the name from the saved listing
+DOWN.add("FPT")
+r = quote.stocks_reply("FPT", now=at("2026-11-20", 16, 0))
+DOWN.clear()
+t.ok("DNSE down: the board's price, its session figures", r.splitlines()[1] == "🔵 FPT: 42.550 -3.150 (-6,89%) · sàn"
+     and "Mở 45.500 · Cao 46.100 · Thấp 45.000 · KL 1,23 triệu" in r and "chưa lấy được giá" not in r, r)
+del TICKS[("FPT", "2026-11-20")]
+BOARD["DOWN"] = True
+r = quote.stocks_reply("FPT", now=at("2026-11-20", 16, 0))
+t.ok("the board down, no saved listing: the reply as before v1.26.0",
+     r.splitlines()[1:] == ["🔴 FPT: 45.000 -700 (-1,53%)", "   TC 45.700 · Mở 45.600 · Cao 46.000 · Thấp 44.650 · KL 15,67 triệu"], r)
+from tradingagents.dataflows import symbols as symbols_mod  # noqa: E402
+
+saved_listing = symbols_mod._saved_listing
+symbols_mod._saved_listing = lambda: [{"symbol": "FPT", "organName": "Công ty Cổ phần FPT", "organShortName": "FPT Corp"}]
+r = quote.stocks_reply("FPT", now=at("2026-11-20", 16, 0))
+symbols_mod._saved_listing = saved_listing
+del BOARD["DOWN"]
+t.ok("...with the listing saved on disk: the name, no exchange, no ceiling", r.splitlines()[2] == "   CTCP FPT"
+     and "Trần" not in r, r)
+BOARD["SLOW"] = True
+quote.BOARD_WAIT, wait = 0.2, quote.BOARD_WAIT
+started = time.monotonic()
+r = quote.stocks_reply("FPT", now=at("2026-11-20", 16, 0))
+elapsed = time.monotonic() - started
+quote.BOARD_WAIT = wait
+del BOARD["SLOW"]
+t.ok("a board slower than BOARD_WAIT never holds the reply: the price without it", elapsed < 1.2
+     and r.splitlines()[1] == "🔴 FPT: 45.000 -700 (-1,53%)" and "CTCP" not in r, (round(elapsed, 2), r))
+t.ok("company names shortened like the board", quote.company("Ngân hàng Thương mại Cổ phần Ngoại thương Việt Nam")
+     == "NH TMCP Ngoại thương Việt Nam" and quote.company("Tổng Công ty Cổ phần Dịch vụ Kỹ thuật Dầu khí Việt Nam")
+     == "TCT CP Dịch vụ Kỹ thuật Dầu khí Việt Nam" and quote.company("Công ty Cổ phần Xuất nhập khẩu Y tế Thành phố Hồ Chí Minh")
+     == "CTCP Xuất nhập khẩu Y tế TP.HCM")
+BOARD.clear()
+TICKS.clear()
+
+# ── 8. the docs page lists it ──
 from vnbot import pages  # noqa: E402
 
 t.ok("/docs lists 'FPT · FPT HPG', 'FPT 7d · FPT 14d' and 'alt btc · alt eth sol'",

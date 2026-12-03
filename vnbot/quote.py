@@ -17,6 +17,11 @@ cho bảng lệnh. Tin có chữ khác ("FPT có nên mua", "hello") vẫn nhậ
 - Thời điểm: "realtime lúc HH:MM" chỉ trong giờ giao dịch (9:00-15:00 ngày thường); ngoài giờ là
   giá đóng cửa phiên gần nhất (tick cuối phiên còn đó cả đêm, không gọi là realtime). Mã có
   phiên cuối khác hôm nay (đang nghỉ, bị ngừng giao dịch) ghi rõ ngày phiên đó.
+- Bảng giá VCI (một request cho mọi mã của tin, cùng lúc với DNSE): tên công ty và sàn, giá trần/sàn
+  và giá trị khớp của phiên; mở/cao/thấp/KL khi biểu đồ DNSE chưa có nến hôm nay. Mã đang ở giá trần
+  là 🟣 "trần", giá sàn 🔵 "sàn", như màu bảng giá. Trong phiên mà DNSE chưa có gì của hôm nay (không tick,
+  không nến) thì lấy giá khớp của bảng giá; DNSE không trả lời thì giá của bảng giá. Bảng giá lỗi: tin như
+  trước, tên công ty lấy từ danh sách niêm yết đã lưu.
 
 Coin ("alt btc", "/alt btc", "alt eth sol", on Telegram and Zoom; vnbot.altcoin_bridge): giá khớp gần nhất trên
 OKX - hợp đồng USDT-SWAP mà bot Altcoin giao dịch, không có thì cặp spot USDT -, % thay đổi, cao,
@@ -36,6 +41,7 @@ import logging
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -43,6 +49,7 @@ import requests
 logger = logging.getLogger(__name__)
 
 MAX_SYMBOLS = 5
+BOARD_WAIT = 3.0                 # seconds the reply waits for VCI's board once DNSE has answered
 LOOKBACK_DAYS = 20               # nến ngày đủ để có phiên trước, cả sau kỳ nghỉ Tết
 MAX_SESSIONS = 60                # "FPT 7d": tối đa bấy nhiêu phiên
 PERIOD_UNITS = {"d": 1, "ngay": 1, "ngày": 1, "phien": 1, "phiên": 1, "w": 5, "tuan": 5, "tuần": 5,
@@ -208,6 +215,82 @@ def stock_quote(code: str, now: datetime | None = None) -> dict:
             "volume": bar and bar["Volume"]}
 
 
+_COMPANY_WORDS = (("ngân hàng thương mại cổ phần", "NH TMCP"), ("tổng công ty cổ phần", "TCT CP"),
+                  ("công ty cổ phần", "CTCP"), ("công ty cp", "CTCP"), ("tổng công ty", "TCT"),
+                  ("trách nhiệm hữu hạn", "TNHH"), ("thành phố hồ chí minh", "TP.HCM"))
+
+
+def company(name: str | None) -> str:
+    """Tên công ty gọn như bảng giá: "Công ty Cổ phần Điện lực Gelex" -> "CTCP Điện lực Gelex"."""
+    text = " ".join(str(name or "").split())
+    for long, short in _COMPANY_WORDS:
+        text = re.sub(re.escape(long), short, text, flags=re.IGNORECASE)
+    return text[:80]
+
+
+def _board(codes: list[str]) -> dict[str, dict]:
+    from tradingagents.dataflows.vendors import vci
+
+    return vci.fetch_board(codes)
+
+
+def _board_rows(codes: list[str]) -> dict[str, dict]:
+    """Bảng giá VCI của các mã (một request); {} khi bảng giá lỗi - tin giá vẫn đi, thiếu tên/trần/sàn."""
+    if not codes:
+        return {}
+    try:
+        return _board(codes) or {}
+    except Exception as exc:  # noqa: BLE001 - enrichment only
+        logger.info("Bảng giá VCI %s: %s", ",".join(codes), exc)
+        return {}
+
+
+def _listed_names(codes: list[str]) -> dict[str, str]:
+    """{mã: tên công ty} từ bản danh sách niêm yết VCI đã lưu trên đĩa - không gọi mạng: cần khi bảng giá VCI
+    lỗi, lúc đó danh sách (cùng máy chủ VCI) cũng lỗi và mỗi lần thử lại làm chậm tin giá."""
+    from tradingagents.dataflows import symbols as listing
+
+    if not codes:
+        return {}
+    rows = listing._saved_listing() or []
+    wanted = set(codes)
+    out = {}
+    for row in rows:
+        code = str(row.get("symbol") or "").upper() if isinstance(row, dict) else ""
+        if code in wanted and (row.get("organName") or row.get("organShortName")):
+            out[code] = str(row.get("organName") or row.get("organShortName"))
+    return out
+
+
+def from_board(code: str, row: dict | None) -> dict | None:
+    """Giá của một mã chỉ theo bảng giá (khi DNSE không trả lời); None khi bảng giá không có giá khớp."""
+    if not row or not row.get("price") or not row.get("day"):
+        return None
+    return {"code": code, "price": float(row["price"]), "ref": row.get("ref"), "day": row["day"], "index": False,
+            "open": None, "high": None, "low": None, "volume": None}
+
+
+def with_board(q: dict, row: dict | None, live_day: str | None = None) -> dict:
+    """Giá của DNSE cộng phần bảng giá VCI có cho cùng phiên: tên công ty, sàn, trần, sàn, giá trị khớp; mở/cao/
+    thấp/KL khi biểu đồ DNSE chưa có nến. ``live_day``: hôm nay khi đang trong phiên - DNSE chưa có gì của hôm
+    nay (không tick, không nến) thì giá khớp và tham chiếu của bảng giá."""
+    q = {**q, "name": None, "exchange": None, "ceiling": None, "floor": None, "value": None}
+    if not row:
+        return q
+    q["name"], q["exchange"] = row.get("name") or row.get("short_name"), row.get("exchange")
+    day = row.get("day")
+    if live_day and day == live_day and q["day"] != live_day and row.get("price"):
+        q.update(price=float(row["price"]), ref=row.get("ref") or q["ref"], day=day,
+                 open=None, high=None, low=None, volume=None)
+    if not day or day != q["day"]:
+        return q                                 # the board is of another session: its ceiling is not this one's
+    q.update(ceiling=row.get("ceiling"), floor=row.get("floor"), value=row.get("value"))
+    for key in ("open", "high", "low", "volume"):
+        if q.get(key) is None and row.get(key):
+            q[key] = row[key]
+    return q
+
+
 def _stock_lines(q: dict, today: str) -> list[str]:
     decimals = 2 if q["index"] else 0
     unit = " điểm" if q["index"] else ""
@@ -217,15 +300,32 @@ def _stock_lines(q: dict, today: str) -> list[str]:
         change = q["price"] - q["ref"]
         sign = "+" if change > 0 else ""
         head += f" {sign}{_vn(change, decimals)} ({sign}{_vn(change / q['ref'] * 100, 2)}%)"
+    icon = _icon(change)
+    ceiling, floor = q.get("ceiling"), q.get("floor")
+    if ceiling and q["price"] >= ceiling:
+        icon, head = "🟣", head + " · trần"
+    elif floor and q["price"] <= floor:
+        icon, head = "🔵", head + " · sàn"
     if q["day"] != today:
         head += f" · phiên {q['day'][8:10]}/{q['day'][5:7]}"
-    detail = [f"TC {_vn(q['ref'], decimals)}"] if q["ref"] else []
+    out = [f"{icon} {head}"]
+    if q.get("name"):
+        out.append("   " + company(q["name"]) + (f" · {q['exchange']}" if q.get("exchange") else ""))
+    levels = [f"TC {_vn(q['ref'], decimals)}"] if q["ref"] else []
+    if ceiling and floor:
+        levels += [f"Trần {_vn(ceiling, decimals)}", f"Sàn {_vn(floor, decimals)}"]
+    session = []
     if q["open"] is not None:
-        detail += [f"Mở {_vn(q['open'], decimals)}", f"Cao {_vn(q['high'], decimals)}",
-                   f"Thấp {_vn(q['low'], decimals)}"]
+        session += [f"Mở {_vn(q['open'], decimals)}", f"Cao {_vn(q['high'], decimals)}",
+                    f"Thấp {_vn(q['low'], decimals)}"]
     if q["volume"]:
-        detail.append(f"KL {_vn_volume(q['volume'])}")
-    return [f"{_icon(change)} {head}"] + (["   " + " · ".join(detail)] if detail else [])
+        session.append(f"KL {_vn_volume(q['volume'])}")
+    if q.get("value"):
+        session.append(f"GT {_vn_volume(q['value'])}")
+    if ceiling and floor:                        # the levels on their own line: a phone's width
+        return out + [("   " + " · ".join(part)) for part in (levels, session) if part]
+    detail = levels + session
+    return out + (["   " + " · ".join(detail)] if detail else [])
 
 
 def _stock_days(code: str, start: str, end: str):
@@ -403,7 +503,26 @@ def stocks_reply(text: str, now: datetime | None = None) -> str | None:
         why = vn_rules.closure_reason(today)
         lines = [f"💹 Giá lúc {now:%H:%M %d/%m} ({why + ', ' if why else ''}ngoài giờ giao dịch: giá đóng cửa phiên gần nhất)"]
     unknown = []
-    for code, result in zip(codes, _parallel(lambda c: stock_quote(c, now), codes)):
+    stocks = [c for c in codes if not vn_rules.is_index(c)]
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="board")
+    try:
+        board_job = pool.submit(_board_rows, stocks)              # VCI's board alongside DNSE
+        results = _parallel(lambda c: stock_quote(c, now), codes)
+        try:
+            board = board_job.result(timeout=BOARD_WAIT)
+        except FuturesTimeout:
+            logger.info("Bảng giá VCI chưa trả lời sau %.0f giây: tin giá không kèm tên/trần/sàn", BOARD_WAIT)
+            board = {}
+    finally:
+        pool.shutdown(wait=False)                                 # a hung board never holds the reply
+    missing = [c for c in stocks if not (board.get(c) or {}).get("name")]
+    names = _listed_names(missing) if missing else {}
+    live_day = today if vn_rules.is_session_day(today) and phase not in ("closed", "pre_open") else None
+    for code, result in zip(codes, results, strict=True):
+        row = board.get(code)
+        if isinstance(result, Exception) and not isinstance(result, Unknown) and from_board(code, row):
+            logger.info("Giá %s theo bảng giá VCI (DNSE: %s)", code, result)
+            result = from_board(code, row)
         if isinstance(result, Unknown):
             unknown.append(code)
             lines.append(f"❔ {code}: không có mã này trên HOSE/HNX/UPCoM")
@@ -411,7 +530,10 @@ def stocks_reply(text: str, now: datetime | None = None) -> str | None:
             logger.warning("Giá %s: %s", code, result)
             lines.append(f"⚠️ {code}: chưa lấy được giá (nguồn giá DNSE không trả lời), thử lại sau ít phút")
         else:
-            lines.extend(_stock_lines(result, today))
+            merged = with_board(result, row, live_day)
+            if not merged["name"] and code in names:
+                merged["name"] = names[code]
+            lines.extend(_stock_lines(merged, today))
     if more:
         lines.append(f"(Mỗi lần tra tối đa {MAX_SYMBOLS} mã.)")
     if unknown:

@@ -185,8 +185,11 @@ COMMANDS = (
      "Everything the bot knows about one stock on one card: price, Quant decision, valuation, Tài sản position, today's alerts (no AI)"),
     ("ts mua FPT 20 73891 · stv quet · bot lenh", "Gõ gộp theo nhóm: ts mua = tsmua, stv quet = stvquet, bot lenh = lenh",
      "Grouped spelling: ts mua = tsmua, stv quet = stvquet, bot lenh = lenh"),
-    ("FPT · FPT HPG", "Giá realtime: gõ mã là có (tối đa 5 mã, cả VNINDEX, VN30)",
-     "Realtime price: type the code (up to 5, indices too)"),
+    ("FPT · FPT HPG", "Giá realtime: gõ mã là có (tối đa 5 mã, cả VNINDEX, VN30), kèm tên công ty, sàn, trần/sàn",
+     "Realtime price: type the code (up to 5, indices too), with the company's name, exchange, ceiling/floor"),
+    ("top kl · top tran · top san", "Top khối lượng, mã tăng trần, mã giảm sàn toàn thị trường (thêm hose/hnx/upcom, "
+     "số mã: top kl hose 30; nhắn tự nhiên: top trần)",
+     "The market's top matched volume, stocks at the ceiling, at the floor (add an exchange or a count)"),
     ("FPT 7d · FPT 14d", "Giá từng phiên của 7, 14... phiên gần nhất (w: tuần, m: tháng; tối đa 60 phiên)",
      "Price of each of the last 7, 14... sessions (w: weeks, m: months; up to 60)"),
     ("alt btc · alt eth sol", "Giá coin realtime trên OKX", "Realtime coin price on OKX"),

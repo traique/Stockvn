@@ -93,6 +93,12 @@ def _num(value) -> float:
         return float("nan")
 
 
+def _vnd(thousands) -> int:
+    """A VNDirect price (thousands of VND) in VND; 0 when missing (``_num``'s NaN is not > 0)."""
+    value = _num(thousands)
+    return round(value * 1000) if value > 0 else 0
+
+
 def _frame(rows: list[dict], columns: list[str]) -> pd.DataFrame:
     frame = pd.DataFrame(rows, columns=columns)
     if frame.empty:
@@ -219,7 +225,8 @@ def fetch_hose_day(day: str) -> pd.DataFrame:
 def fetch_market_day(day: str) -> list[dict]:
     """Every listed stock's session ``day`` (HOSE, HNX, UPCoM) in one request: ``{code,
     floor, close (adjusted, VND), raw (the close as traded, VND), value (matched, VND),
-    volume (matched shares, put-through deals excluded)}``; [] when the day is not out
+    volume (matched shares, put-through deals excluded), ref_price, ceiling_price, floor_price
+    (the session's, as traded, VND; 0 when missing)}``; [] when the day is not out
     (yet). The adjusted closes are on the basis of the day they are fetched - VNDirect also
     adjusts them for an ANNOUNCED ex-date still to come, so on the latest session
     ``raw / close`` is the factor that puts the series back on the board's basis until that
@@ -227,7 +234,7 @@ def fetch_market_day(day: str) -> list[dict]:
     body = http.get_json(
         VNDIRECT_PRICES, vendor="VNDirect", timeout=40, retries=0,     # the caller asks again later
         params={"q": f"date:{day}~type:STOCK", "size": 3000,
-                "fields": "code,floor,adClose,close,nmValue,nmVolume,date"},
+                "fields": "code,floor,adClose,close,nmValue,nmVolume,date,basicPrice,ceilingPrice,floorPrice"},
     )
     out = []
     for r in (body or {}).get("data") or []:
@@ -238,7 +245,9 @@ def fetch_market_day(day: str) -> list[dict]:
             continue
         out.append({"code": code, "floor": str(r.get("floor") or "").upper(), "close": round(close * 1000),
                     "raw": round(raw * 1000) if raw > 0 else round(close * 1000),
-                    "value": value if value > 0 else 0.0, "volume": volume if volume > 0 else 0.0})
+                    "value": value if value > 0 else 0.0, "volume": volume if volume > 0 else 0.0,
+                    **{key: _vnd(r.get(field)) for key, field in
+                       (("ref_price", "basicPrice"), ("ceiling_price", "ceilingPrice"), ("floor_price", "floorPrice"))}})
     return out
 
 

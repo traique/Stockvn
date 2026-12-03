@@ -144,8 +144,12 @@ BOARD_VOLUME_KEYS = ("accumulatedVolume", "totalVolume", "matchVol", "accumulate
 
 def fetch_board(symbols) -> dict[str, dict]:
     """The price board of many stocks at once (one request per ``BOARD_CHUNK``): ``{symbol:
-    {price, ref, exchange}}`` - the last matched price (None before the first match), the
-    session's reference price (adjusted on an ex-date) and HOSE/HNX/UPCOM."""
+    {price, ref, exchange, volume, ceiling, floor, open, high, low, value, day, name, short_name,
+    bid1, ask1}}`` - the last matched price (None before the first match), the session's
+    reference price (adjusted on an ex-date), HOSE/HNX/UPCOM, the session's matched volume so
+    far; its ceiling and floor, open/high/low, matched value (VND), the session's day
+    (YYYY-MM-DD, the board's ``tradingDate``), the company's name and short name, and the best
+    bid and ask as (price, shares) - None when the board has no such field."""
     wanted = list(dict.fromkeys(str(s).upper() for s in symbols if s))
     out: dict[str, dict] = {}
     for i in range(0, len(wanted), BOARD_CHUNK):
@@ -171,9 +175,26 @@ def fetch_board(symbols) -> dict[str, dict]:
             # The session's matched volume so far, under whichever name the board gives it
             # (``vnbot.dotbien`` in the session); None when the board has no such field.
             volume = next((num(match.get(k)) for k in BOARD_VOLUME_KEYS if match.get(k) is not None), None)
+            value = num(match.get("accumulatedValue"))           # millions of VND on the board
+            book = row.get("bidAsk") if isinstance(row.get("bidAsk"), dict) else {}
+
+            def best(book, side):
+                levels = book.get(side) if isinstance(book.get(side), list) else []
+                top = levels[0] if levels and isinstance(levels[0], dict) else {}
+                price, shares = num(top.get("price")), num(top.get("volume"))
+                return (price, shares) if price and shares else None
+
             out[symbol] = {"price": num(match.get("matchPrice")), "ref": num(info.get("refPrice")),
                            "exchange": {"HSX": "HOSE", "HOSE": "HOSE", "HNX": "HNX"}.get(board, "UPCOM" if board else None),
-                           "volume": volume}
+                           "volume": volume,
+                           "ceiling": num(info.get("ceiling") or match.get("ceilingPrice")),
+                           "floor": num(info.get("floor") or match.get("floorPrice")),
+                           "open": num(match.get("openPrice")), "high": num(match.get("highest")),
+                           "low": num(match.get("lowest")), "value": value * 1e6 if value else None,
+                           "day": str(info.get("tradingDate") or "")[:10] or None,
+                           "name": str(info.get("organName") or "").strip() or None,
+                           "short_name": str(info.get("organShortName") or "").strip() or None,
+                           "bid1": best(book, "bidPrices"), "ask1": best(book, "askPrices")}
     return out
 
 

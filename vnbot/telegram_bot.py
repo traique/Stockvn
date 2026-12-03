@@ -8,6 +8,8 @@ Commands (Vietnamese, like lananh-main's bot):
     /soi MÃ                    the quick card of a stock (vnbot.soi): session, foreign, P/B, RS,
                                SEPA/CANSLIM, shark flow, a reading - code only
     /dotbien [NGƯỠNG]          the volume-spike list of the market (vnbot.dotbien)
+    /top [kl|tran|san] [SÀN] [N]  the market's top matched volume, stocks at the ceiling, at the floor
+                               (vnbot.top); /topkl /toptran /topsan; "top trần" in plain words
     /camap MÃ                  the session's big orders, buy against sell (vnbot.camap)
     /radar                     the morning radar now: VN100 + watchlist at a technical inflection (vnbot.radar)
     /theodoi [MÃ1,MÃ2,...]     show or set the daily watchlist
@@ -128,17 +130,16 @@ HELP = (
     "/nhanh FPT - chỉ quyết định của hệ thống định lượng (vài giây)\n"
     "/soi FPT - soi nhanh một mã: giá/trần/sàn, KL so MA20, khối ngoại, P/B, RS, SEPA, nhận định\n"
     "/dotbien - đột biến KL toàn thị trường (≥150% TB20) · /camap FPT - cá mập · /radar - radar sáng\n"
+    "/top kl · /top tran · /top san - top KL, mã trần, mã sàn\n"
     "/phanbien FPT - AI phản biện quyết định bot (1 lượt AI) · /phanbien - AI đúng bao nhiêu\n"
     "/dinhgia FPT - định giá bot tự tính: vùng, Bear/Base/Bull · /dinhgia - mã theo dõi (/dg)\n"
     "/theodoi FPT,HPG - watchlist báo cáo tự động · /theodoi - xem\n"
-    "/trangthai - hàng đợi, nhà cung cấp AI, hạn mức\n"
-    "/phienban - phiên bản, mã bản dựng, có gì mới\n"
-    "/danhmuc - danh mục bot (ảo, và thật ở chế độ tín hiệu)\n"
-    "/lenh - lệnh bot đặt cho phiên tới\n"
+    "/trangthai - hàng đợi, AI, hạn mức · /phienban - phiên bản, có gì mới\n"
+    "/danhmuc - danh mục bot (ảo, và thật ở chế độ tín hiệu) · /lenh - lệnh phiên tới\n"
     "/chay - chạy ngay phiên đã đóng (không đợi {trade_time})\n"
     "/hieuchinh - ngưỡng, hiệu chỉnh · /bangtinh - Sheets\n"
-    "/vikhongmua - vì sao chưa có MUA: thị trường, cổng chặn, mã suýt MUA · /vikhongmua FPT · "
-    "/vikhongmua dunglai 120 - dựng lại 120 phiên\n"
+    "/vikhongmua [FPT] - vì sao chưa có MUA: thị trường, cổng chặn, mã suýt MUA · "
+    "/vikhongmua dunglai 120 - dựng lại\n"
     "/khop mua FPT 100 56300 [NGÀY] - đã khớp lệnh thật (bán: /khop ban ...)\n"
     "/von 500000000 - đặt tiền mặt tài khoản thật\n"
     "/thuong FPT 150 - cổ phiếu thưởng đã về tài khoản thật\n"
@@ -196,6 +197,7 @@ STV_MOVED = {
 
 KNOWN_COMMANDS = tuple(dict.fromkeys(
     ("/start", "/help", "/trogiup", "/hoi", "/xem", "/gia", "/phantich", "/phanbien", "/nhanh", "/soi", "/dotbien", "/camap",
+     "/top", "/topkl", "/toptran", "/topsan",
      "/radar", "/dinhgia", "/dg", "/theodoi", "/trangthai", "/phienban", "/thamdinh", "/vikhongmua", "/bangtinh", "/id", "/alt",
      "/zoompair", "/zoomxoa", "/zoomstatus", *BOT_COMMANDS, *STV_COMMANDS, *TAISAN_COMMANDS)))
 
@@ -350,6 +352,19 @@ class TelegramBot:
             self.send(chat_id, f"⏳ Đang gom tất cả về {code}...")
             self.send(chat_id, hoidap.overview(code, vn_rules.now_vn(), account=account, data_dir=self.settings.data_dir,
                                                monitor=self.intraday))
+
+    def _top(self, chat_id, command: str, args: str, text: str) -> None:
+        """/top [kl|tran|san] [SÀN] [N] (vnbot.top). "/top" is also the stock TOP (UPCoM): words that are no
+        list ("/top hpg", Zoom's "top 7d") are a price lookup, as before the command."""
+        from vnbot import top
+
+        args = {"/topkl": "kl ", "/toptran": "tran ", "/topsan": "san "}.get(command, "") + args
+        if top.parse(args) is None and command == "/top":
+            prices = quote.stocks_reply(text)
+            if prices is not None:
+                self.send(chat_id, self._with_related(prices, text))
+                return
+        self.send(chat_id, top.command(args))
 
     def _hoidap(self, chat_id, text: str) -> None:
         """The companion (vnbot.hoidap): runs on the chat's lane, seconds for the facts, one AI request."""
@@ -712,6 +727,8 @@ class TelegramBot:
                 from vnbot import dotbien
 
                 self.send(chat_id, dotbien.command(args, self.settings.data_dir))
+            elif command in ("/top", "/topkl", "/toptran", "/topsan"):
+                self._top(chat_id, command, args, text)
             elif command == "/camap":
                 from vnbot import camap
 
