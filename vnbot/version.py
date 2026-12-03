@@ -25,13 +25,20 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = "v1.27.0"
+VERSION = "v1.28.0"
 RELEASED = "2026-12-03"
-RELEASE_BUILD = "3419394"          # written by `python -m vnbot.version --stamp`
+RELEASE_BUILD = "6beed93"          # written by `python -m vnbot.version --stamp`
 
 # Newest first: (version, release day, what changed - short lines for a phone).
 # Versions are vMAJOR.MINOR.PATCH; the history before 1.0.0 was dropped on purpose.
 NOTES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("v1.28.0", "2026-12-03", (
+        "Bản tin trưa 11:30 kiểu báo cáo chiến sự: VN-Index điểm/%, VN30, HNX, VN30F1M; câu tiêu đề theo thế trận",
+        "Chiến sự: đường đi phiên sáng, mã kéo/đè điểm (ước theo vốn hoá), độ rộng, khối ngoại ròng theo tỷ đồng",
+        "Đối chiếu quân báo: tin vĩ mô Vietstock sáng nay, hàng T+2 về chiều nay, RSI(14)/SMA20/SMA50",
+        "Quân lệnh phiên chiều: mã radar 09:30 theo luật, 2 kịch bản VN30F1M (stop 10, R:R 2), ngưỡng sinh tử",
+        "Chỉ tính bằng code, không gọi AI; /radar từ 11:30 tới 13:00 gửi bản này; bản 09:30 giữ nguyên",
+    )),
     ("v1.27.0", "2026-12-03", (
         "Nến trong phiên: GEX 1h, GEX 30m, gex 15p, GEX 1h 3d - giá đóng, % so với nến trước, cao, thấp, KL",
         "Khung 5m/10m/15m/30m/1h theo giờ (ATO trong nến đầu, ATC nến cuối); nến đang chạy có ghi; tối đa 5 phiên",

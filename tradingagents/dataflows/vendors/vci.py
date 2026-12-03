@@ -150,7 +150,7 @@ def fetch_minutes(symbol: str, count: int) -> list[dict]:
         payload = payload.get("data")
     if not isinstance(payload, list) or not payload or not isinstance(payload[0], dict):
         raise NoMarketDataError(symbol, code, "VCI has no minute bars for this symbol")
-    rows = dnse.minute_rows(payload[0], scale=1, index=vn_rules.is_index(symbol))
+    rows = dnse.minute_rows(payload[0], scale=1, index=vn_rules.is_index(symbol) or dnse.is_future(symbol))
     if not rows:
         raise NoMarketDataError(symbol, code, "VCI has no minute bars for this symbol")
     return rows
@@ -169,8 +169,10 @@ def fetch_board(symbols) -> dict[str, dict]:
     bid1, ask1}}`` - the last matched price (None before the first match), the session's
     reference price (adjusted on an ex-date), HOSE/HNX/UPCOM, the session's matched volume so
     far; its ceiling and floor, open/high/low, matched value (VND), the session's day
-    (YYYY-MM-DD, the board's ``tradingDate``), the company's name and short name, and the best
-    bid and ask as (price, shares) - None when the board has no such field."""
+    (YYYY-MM-DD, the board's ``tradingDate``), the company's name and short name, the best
+    bid and ask as (price, shares), the foreign investors' buy and sell value of the session so
+    far (``foreign_buy_value``, ``foreign_sell_value``, VND) and the listed shares - None when the
+    board has no such field."""
     wanted = list(dict.fromkeys(str(s).upper() for s in symbols if s))
     out: dict[str, dict] = {}
     for i in range(0, len(wanted), BOARD_CHUNK):
@@ -215,7 +217,10 @@ def fetch_board(symbols) -> dict[str, dict]:
                            "day": str(info.get("tradingDate") or "")[:10] or None,
                            "name": str(info.get("organName") or "").strip() or None,
                            "short_name": str(info.get("organShortName") or "").strip() or None,
-                           "bid1": best(book, "bidPrices"), "ask1": best(book, "askPrices")}
+                           "bid1": best(book, "bidPrices"), "ask1": best(book, "askPrices"),
+                           "foreign_buy_value": num(match.get("foreignBuyValue")),
+                           "foreign_sell_value": num(match.get("foreignSellValue")),
+                           "listed_shares": num(info.get("listedShare"))}
     return out
 
 

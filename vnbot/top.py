@@ -138,7 +138,9 @@ def _from_board(stocks: dict[str, dict]) -> list[dict]:
         rows.append({"code": code, "exchange": b.get("exchange") or info["exchange"],
                      "name": b.get("short_name") or info["name"], "price": b["price"], "ref": b.get("ref"),
                      "ceiling": b.get("ceiling"), "floor": b.get("floor"), "volume": b["volume"],
-                     "value": b.get("value"), "day": b.get("day"), "bid1": b.get("bid1"), "ask1": b.get("ask1")})
+                     "value": b.get("value"), "day": b.get("day"), "bid1": b.get("bid1"), "ask1": b.get("ask1"),
+                     "foreign_buy": b.get("foreign_buy_value"), "foreign_sell": b.get("foreign_sell_value"),
+                     "shares": b.get("listed_shares")})
     return rows
 
 

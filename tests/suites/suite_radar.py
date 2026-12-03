@@ -11,7 +11,7 @@ the morning quote and the AI faked.
 - the headlines: the bot's feeds and the papers (CafeF, Vietstock, VnEconomy by Google News, faked) merged,
   no repeat, the ones naming the code printed as "Tin mới liên quan" (5, newest first); a paper down;
 - the scheduler: the morning send from 09:30 to 11:30 and the noon one from 11:30 to 13:00 on a session
-  day, each once (its stamp), the noon one reusing the morning's AI lines (the cache, one AI call a day),
+  day, each once (its stamp), the noon one the bulletin of vnbot.radar_noon (no AI; suite_radar_noon),
   retried three times then given up with a message, RADAR=0 off; /radar on Telegram and Zoom.
 """
 import json
@@ -342,9 +342,10 @@ cache = radar.IntelCache(DATA)
 text = radar.report(NOW, ["PHR"], CountingLLM(GOOD), bars=fake_bars, morning=fake_morning, news=fake_news, cache=cache)
 noon = radar.report(at("2026-11-27", 11, 30), ["PHR"], CountingLLM(GOOD), bars=fake_bars, morning=fake_morning, news=fake_news,
                     noon=True, cache=cache)
-t.ok("the noon report: said so, the morning session's volume, the AI's lines from the morning's cache (one AI call)",
-     "27/11/2026, 11:30 (kết thúc phiên sáng) | VN-Index" in noon and "Hôm nay KL phiên sáng: 49.200 cp (10% MA20)" in noon
-     and "Tai mắt\nLãi Q3 433 tỷ chủ yếu từ 470 tỷ thu nhập khác" in noon and CALLS_AI["n"] == 1, (CALLS_AI, noon[:300]))
+t.ok("the noon report: the bulletin of radar_noon (VN-Index from its quote here), PHR postponed by the hard rule, no AI",
+     noon.startswith("Thứ Sáu 27/11 11h30 | Phiên sáng: VN-Index 1.629,68 (-57,77 điểm, -3,42%)")
+     and "- Cổ phiếu: không mua mới. VN-Index -3,42% chạm luật bán mạnh (giảm từ 1,5% là án binh) nên PHR hoãn." in noon
+     and "━━ PHR" not in noon and CALLS_AI["n"] == 1, (CALLS_AI, noon[:300]))
 t.ok("...the cache keeps level 2 only, one day", cache.get("2026-11-27", "PHR")["level"] == 2 and cache.get("2026-11-26", "PHR") is None)
 cache.put("2026-11-27", "UPP", {"lines": ["x"], "level": 1, "supportive": None, "one_off": False, "source": "s"})
 t.ok("...a level-1 answer is not kept (the AI asked again next time)", cache.get("2026-11-27", "UPP") is None)
@@ -381,8 +382,8 @@ t.ok("...once a day", len(SENT) == 1)
 CLOCK["t"] = at("2026-11-27", 11, 30)
 t.ok("11:30: the noon send due", sched._radar_due() == ("2026-11-27", "noon"))
 sched.tick()
-t.ok("...sent with the noon layout, the AI not asked again (the morning's cache), its own stamp",
-     len(SENT) == 2 and "(kết thúc phiên sáng)" in SENT[1] and "━━ PHR · 80/100 ━━" in SENT[1] and CALLS_AI["n"] == 1
+t.ok("...sent as the noon bulletin, no AI asked, its own stamp",
+     len(SENT) == 2 and "Quân lệnh phiên chiều" in SENT[1] and "PHR hoãn" in SENT[1] and CALLS_AI["n"] == 1
      and (DATA / "last_radar_noon.txt").read_text(encoding="utf-8") == "2026-11-27", (CALLS_AI, SENT[1][:120]))
 sched.tick()
 t.ok("...once", len(SENT) == 2 and sched._radar_due() is None)
