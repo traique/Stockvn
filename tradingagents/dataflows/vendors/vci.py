@@ -135,6 +135,27 @@ def fetch_ohlcv(symbol: str, start_date: str, end_date: str) -> pd.DataFrame:
     return frame
 
 
+def fetch_minutes(symbol: str, count: int) -> list[dict]:
+    """The last ``count`` one-minute bars (gap-chart ``ONE_MINUTE``, up to now), oldest first, in the
+    shape of ``dnse.minute_rows``: prices in VND, index points as they are. The fallback of DNSE's."""
+    from tradingagents.dataflows.vendors import dnse
+
+    code = vn_rules.INDEX_ALIASES.get(symbol, symbol)
+    code = VCI_INDEX_CODES.get(code, code)
+    payload = http.post_json(
+        f"{TRADING_BASE}/chart/OHLCChart/gap-chart", vendor=VENDOR, headers=_HEADERS, timeout=15, retries=0,
+        json={"timeFrame": "ONE_MINUTE", "symbols": [code], "to": int(time.time()) + 60, "countBack": int(count)},
+    )
+    if isinstance(payload, dict):
+        payload = payload.get("data")
+    if not isinstance(payload, list) or not payload or not isinstance(payload[0], dict):
+        raise NoMarketDataError(symbol, code, "VCI has no minute bars for this symbol")
+    rows = dnse.minute_rows(payload[0], scale=1, index=vn_rules.is_index(symbol))
+    if not rows:
+        raise NoMarketDataError(symbol, code, "VCI has no minute bars for this symbol")
+    return rows
+
+
 # ─── Listing ─────────────────────────────────────────────────────────────────
 
 

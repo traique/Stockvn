@@ -187,11 +187,17 @@ COMMANDS = (
      "Grouped spelling: ts mua = tsmua, stv quet = stvquet, bot lenh = lenh"),
     ("FPT · FPT HPG", "Giá realtime: gõ mã là có (tối đa 5 mã, cả VNINDEX, VN30), kèm tên công ty, sàn, trần/sàn",
      "Realtime price: type the code (up to 5, indices too), with the company's name, exchange, ceiling/floor"),
-    ("top kl · top tran · top san", "Top khối lượng, mã tăng trần, mã giảm sàn toàn thị trường (thêm hose/hnx/upcom, "
-     "số mã: top kl hose 30; nhắn tự nhiên: top trần)",
-     "The market's top matched volume, stocks at the ceiling, at the floor (add an exchange or a count)"),
+    ("top kl · top gt · top tang · top giam · top tran · top san",
+     "Top khối lượng, giá trị khớp, tăng mạnh, giảm mạnh (mã khớp từ 1 tỷ), mã tăng trần, mã giảm sàn toàn thị "
+     "trường (thêm hose/hnx/upcom, số mã: top kl hose 30; nhắn tự nhiên: top trần)",
+     "The market's top matched volume, value, gainers, losers (1 billion VND matched at least), stocks at the "
+     "ceiling, at the floor (add an exchange or a count)"),
     ("FPT 7d · FPT 14d", "Giá từng phiên của 7, 14... phiên gần nhất (w: tuần, m: tháng; tối đa 60 phiên)",
      "Price of each of the last 7, 14... sessions (w: weeks, m: months; up to 60)"),
+    ("GEX 1h · GEX 30m · GEX 1h 3d", "Nến trong phiên: 5m, 10m, 15m, 30m, 1h (p/phút, g/giờ cũng được; thêm 3d: "
+     "3 phiên, tối đa 5), mỗi nến giá đóng, % so với nến trước, cao, thấp, khối lượng",
+     "Intraday candles: 5m, 10m, 15m, 30m, 1h (add 3d for 3 sessions, up to 5): close, % on the candle before, "
+     "high, low, volume"),
     ("alt btc · alt eth sol", "Giá coin realtime trên OKX", "Realtime coin price on OKX"),
     ("alt btc 7d · alt btc eth 1m", "Giá coin từng ngày trên OKX (nến ngày UTC; w: 7 ngày, m: 30 ngày; tối đa 90 ngày)",
      "A coin's daily prices on OKX (UTC daily candles; w: 7 days, m: 30 days; up to 90)"),

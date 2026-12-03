@@ -9,7 +9,11 @@
   previous close); an unknown code said so with the coin hint; DNSE down said so; at most 5 codes;
 - Telegram and Zoom: a message of codes gets the prices, a sentence the companion (suite_hoidap), a lone
   unknown command the command list as before,
-  "/alt ..." with no bridge never read as codes, a stranger gets nothing.
+  "/alt ..." with no bridge never read as codes, a stranger gets nothing;
+- intraday candles (v1.27.0): "GEX 1h", "GEX 30m", "gex 30 phút", "GEX 1h 3d" from one-minute bars (DNSE,
+  VCI's when DNSE fails), grouped on the clock (ATO in the first candle, ATC in the last), each against the
+  candle before, the forming one marked; an index (VNINDEX) during the session from its minutes when the
+  daily chart has no bar of today yet.
 """
 import time
 
@@ -82,6 +86,31 @@ def fake_stock_days(code, start, end):
 
 
 quote._stock_days = fake_stock_days
+MINUTES = {}                     # one-minute bars: code -> [{time, open, high, low, close, volume}]
+MIN_DOWN = {}                    # source ("dnse", "vci") -> the error it raises
+
+
+def fake_minutes(code, start, end):
+    CALLS.append(("minutes", code, start, end))
+    if "dnse" in MIN_DOWN:
+        raise MIN_DOWN["dnse"]
+    rows = [b for b in MINUTES.get(code, []) if start <= b["time"].strftime("%Y-%m-%d") <= end]
+    if not rows:
+        raise NoMarketDataError(code, code, "no minute bars")
+    return rows
+
+
+def fake_minutes_vci(code, count):
+    CALLS.append(("minutes_vci", code, count))
+    if "vci" in MIN_DOWN:
+        raise MIN_DOWN["vci"]
+    rows = MINUTES.get(code, [])[-count:]
+    if not rows:
+        raise NoMarketDataError(code, code, "no minute bars")
+    return rows
+
+
+quote._minutes, quote._minutes_vci = fake_minutes, fake_minutes_vci
 
 # ── 1. which messages are a price lookup ──
 cases = {"FPT": ["FPT"], "fpt hpg": ["FPT", "HPG"], "Giá FPT?": ["FPT"], "gia fpt": ["FPT"], "/FPT": ["FPT"],
@@ -192,7 +221,7 @@ for text in ("hello", "/khongcolenhnay"):
 bot._handle(msg(111, 111, "FPT có nên mua không"))
 t.ok("Telegram 'FPT có nên mua không': the companion (vnbot.hoidap), not the command list",
      last(111).startswith("🤝 ") and "FPT" in last(111), last(111)[:80])
-t.ok("the command list names the lookup", "FPT · FPT HPG - giá realtime · FPT 7d - 7 phiên gần nhất · /alt btc · /alt btc 7d - giá coin OKX"
+t.ok("the command list names the lookup", "FPT · FPT HPG - giá realtime · FPT 7d - 7 phiên · FPT 1h - nến 1h · /alt btc · /alt btc 7d - giá coin OKX"
      in help_text, help_text[:300])
 n = len(CALLS)
 for text in ("/alt btc", "alt btc", "Alt BTC", "altcoin eth"):
@@ -399,11 +428,145 @@ t.ok("company names shortened like the board", quote.company("Ngân hàng Thươ
 BOARD.clear()
 TICKS.clear()
 
-# ── 8. the docs page lists it ──
+# ── 8. intraday candles (v1.27.0): "GEX 1h", "GEX 30m", "GEX 1h 3d" ──
+frames = {"GEX 1h": (["GEX"], None, 60), "gex 30m": (["GEX"], None, 30), "GEX 30p": (["GEX"], None, 30),
+          "gex 30 phút": (["GEX"], None, 30), "gex 1 giờ": (["GEX"], None, 60), "GEX 1g": (["GEX"], None, 60),
+          "gex 15ph": (["GEX"], None, 15), "GEX 5m": (["GEX"], None, 5), "GEX 1h 3d": (["GEX"], 3, 60),
+          "giá GEX 1h": (["GEX"], None, 60), "gex hpg 15m": (["GEX", "HPG"], None, 15), "/gex 1h": (["GEX"], None, 60),
+          "VNINDEX 1m": (["VNINDEX"], 22, None), "GEX 4m": (["GEX"], 88, None), "GEX 2h": (["GEX"], None, 120)}
+for text, want in frames.items():
+    t.ok(f"{text!r}: {want}", quote.parse_request(text) == want, quote.parse_request(text))
+for text in ("1h", "GEX 1h nên mua", "30 phút"):
+    t.ok(f"{text!r}: no lookup", quote.parse_request(text) is None, quote.parse_request(text))
+t.ok("parse_lookup and stock_codes of 'GEX 1h': the code, no period",
+     quote.parse_lookup("GEX 1h") == (["GEX"], None) and quote.stock_codes("GEX 1h") == ["GEX"])
+
+
+def mb(day, hh, mm, o, h, lo, c, v):
+    return {"time": at(day, hh, mm), "open": float(o), "high": float(h), "low": float(lo), "close": float(c), "volume": float(v)}
+
+
+MINUTES["GEX"] = [
+    mb("2026-11-18", 9, 15, 59_000, 59_000, 59_000, 59_000, 50_000), mb("2026-11-18", 14, 45, 60_000, 60_000, 60_000, 60_000, 60_000),
+    mb("2026-11-19", 9, 15, 60_000, 60_000, 60_000, 60_000, 40_000), mb("2026-11-19", 10, 20, 60_000, 61_000, 59_900, 60_800, 90_000),
+    mb("2026-11-19", 14, 45, 60_500, 60_500, 60_500, 60_500, 70_000),
+    mb("2026-11-20", 9, 15, 60_000, 60_200, 59_800, 60_100, 100_000),     # ATO
+    mb("2026-11-20", 9, 30, 60_100, 60_400, 60_000, 60_300, 50_000), mb("2026-11-20", 10, 10, 60_300, 60_300, 59_500, 59_600, 80_000),
+    mb("2026-11-20", 11, 29, 59_600, 59_700, 59_400, 59_500, 20_000), mb("2026-11-20", 13, 5, 59_500, 59_900, 59_500, 59_800, 30_000),
+    mb("2026-11-20", 14, 20, 59_800, 59_900, 58_900, 58_900, 70_000),
+    mb("2026-11-20", 14, 45, 58_900, 58_900, 58_900, 58_900, 150_000)]   # ATC
+session = [b for b in MINUTES["GEX"] if b["time"].day == 20]
+c1h, c30, c15 = quote.candles(session, 60), quote.candles(session, 30), quote.candles(session, 15)
+t.ok("1h candles on the clock: 09:00 (with the ATO), 10:00, 11:00, 13:00, 14:00 (with the ATC)",
+     [c["start"] for c in c1h] == ["09:00", "10:00", "11:00", "13:00", "14:00"]
+     and (c1h[0]["open"], c1h[0]["high"], c1h[0]["low"], c1h[0]["close"], c1h[0]["volume"]) == (60_000, 60_400, 59_800, 60_300, 150_000)
+     and (c1h[-1]["open"], c1h[-1]["close"], c1h[-1]["volume"]) == (59_800, 58_900, 220_000), c1h)
+t.ok("30m: the ATC alone in 14:30; 15m: the ATO alone in 09:15", [c["start"] for c in c30][-2:] == ["14:00", "14:30"]
+     and c30[-1]["volume"] == 150_000 and c15[0]["start"] == "09:15" and c15[0]["volume"] == 100_000, (c30, c15[:1]))
+
+BOARD["GEX"] = board_row("2026-11-20", 58_900.0, 60_500.0, 64_700.0, 56_300.0, name="Công ty Cổ phần Tập đoàn GELEX")
+CALLS.clear()
+r = quote.stocks_reply("GEX 1h", now=at("2026-11-20", 16, 0))
+t.ok("GEX 1h after the close: the session's candles newest first, each against the candle before (the first: the reference)",
+     r.splitlines() == ["🕐 Nến 1h · lúc 16:00 20/11 (ngoài giờ giao dịch: phiên gần nhất)", "",
+                        "🔴 GEX: 58.900 -1.600 (-2,64%)", "   CTCP Tập đoàn GELEX · HOSE",
+                        "   TC 60.500 · Cao 60.400 (09:00) · Thấp 58.900 (14:00) · KL 500.000",
+                        "   14:00  58.900 🔴 -1,51% · Cao 59.900 · Thấp 58.900 · KL 220.000",
+                        "   13:00  59.800 🟢 +0,50% · Cao 59.900 · Thấp 59.500 · KL 30.000",
+                        "   11:00  59.500 🔴 -0,17% · Cao 59.700 · Thấp 59.400 · KL 20.000",
+                        "   10:00  59.600 🔴 -1,16% · Cao 60.300 · Thấp 59.500 · KL 80.000",
+                        "   09:00  60.300 🔴 -0,33% · Cao 60.400 · Thấp 59.800 · KL 150.000", "",
+                        "% mỗi nến so với giá đóng của nến trước (nến đầu phiên: tham chiếu); nến đầu phiên gồm ATO, nến cuối gồm ATC.",
+                        "Khung khác: GEX 15m · GEX 30m · GEX 1h · GEX 1h 3d (3 phiên) · GEX 7d (nến ngày)"], r)
+t.ok("...DNSE's minutes from three sessions back (the reference), VCI not asked",
+     ("minutes", "GEX", "2026-11-17", "2026-11-20") in CALLS and not [c for c in CALLS if c[0] == "minutes_vci"], CALLS)
+r = quote.stocks_reply("gex 30m", now=at("2026-11-20", 10, 32))
+lines = r.splitlines()
+t.ok("in the session: the minutes so far only, the last candle still forming",
+     lines[0] == "🕐 Nến 30m · lúc 10:32 20/11 (đang khớp lệnh)" and lines[2] == "🔴 GEX: 59.600 -900 (-1,49%)"
+     and lines[4] == "   TC 60.500 · Cao 60.400 (09:30) · Thấp 59.500 (10:00) · KL 230.000"
+     and lines[5] == "   10:00  59.600 🔴 -1,16% · Cao 60.300 · Thấp 59.500 · KL 80.000 (đang chạy)"
+     and lines[7] == "   09:00  60.100 🔴 -0,66% · Cao 60.200 · Thấp 59.800 · KL 100.000" and r.count("đang chạy") == 1, r)
+r = quote.stocks_reply("gex 15m", now=at("2026-11-20", 12, 0))
+t.ok("the lunch break: no candle forming; 15m: the ATO's candle 09:15",
+     r.splitlines()[0] == "🕐 Nến 15m · lúc 12:00 20/11 (nghỉ trưa)" and "đang chạy" not in r
+     and "   11:15  59.500 🔴 -0,17% · Cao 59.700 · Thấp 59.400 · KL 20.000" in r
+     and "   09:15  60.100 🔴 -0,66% · Cao 60.200 · Thấp 59.800 · KL 100.000" in r, r)
+r = quote.stocks_reply("GEX 1h 3d", now=at("2026-11-21", 20, 0))
+lines = r.splitlines()
+t.ok("GEX 1h 3d on a weekend: the last session's date, high/low with their days, a line per session",
+     lines[0] == "🕐 Nến 1h · 3 phiên · lúc 20:00 21/11 (ngoài giờ giao dịch: phiên gần nhất)"
+     and lines[2] == "🔴 GEX: 58.900 -1.600 (-2,64%) · phiên 20/11"
+     and lines[4] == "   Cao 61.000 (10:00 19/11) · Thấp 58.900 (14:00 20/11) · KL 810.000 (3 phiên)"
+     and lines[5] == "   📆 20/11: 58.900 🔴 -2,64% · KL 500.000" and "   📆 19/11: 60.500 🟢 +0,83% · KL 200.000" in lines
+     and "   10:00  60.800 🟢 +1,33% · Cao 61.000 · Thấp 59.900 · KL 90.000" in lines, r)
+quote.CANDLE_LINES, keep = 5, quote.CANDLE_LINES
+r = quote.stocks_reply("GEX 1h 3d", now=at("2026-11-21", 20, 0))
+quote.CANDLE_LINES = keep
+t.ok("more candles than a reply shows: the newest, the rest counted",
+     "   … còn 5 nến cũ hơn (khung lớn hơn hoặc ít phiên hơn để xem hết)" in r and "📆 19/11" not in r, r)
+r = quote.stocks_reply("GEX 1h 10d", now=at("2026-11-21", 20, 0))
+t.ok("more than 5 sessions: 5, said so", r.splitlines()[0].startswith("🕐 Nến 1h · 5 phiên")
+     and "(Nến trong phiên xem tối đa 5 phiên.)" in r, r[:200])
+t.ok("a frame not offered: the ones that are", quote.stocks_reply("GEX 2h", now=at("2026-11-20", 16, 0))
+     == "Khung nến chưa hỗ trợ: 2h. Gõ một trong: GEX 5m · GEX 10m · GEX 15m · GEX 30m · GEX 1h (thêm 3d để xem 3 phiên).")
+BOARD["GEX"] = board_row("2026-11-20", 58_900.0, 59_500.0, 63_650.0, 58_900.0, name="Công ty Cổ phần Tập đoàn GELEX")
+r = quote.stocks_reply("GEX 1h", now=at("2026-11-20", 16, 0))
+t.ok("the board's reference of the session (an ex-date) and its floor: the head, TC and the first candle on it",
+     r.splitlines()[2] == "🔵 GEX: 58.900 -600 (-1,01%) · sàn" and r.splitlines()[4].startswith("   TC 59.500 ·")
+     and "   09:00  60.300 🟢 +1,34% · Cao 60.400" in r, r)
+del BOARD["GEX"]
+
+MIN_DOWN["dnse"] = VendorUnavailableError("DNSE request failed: timeout")
+CALLS.clear()
+r = quote.stocks_reply("GEX 1h", now=at("2026-11-20", 16, 0))
+t.ok("DNSE down: VCI's minutes, the same candles", ("minutes_vci", "GEX", 1000) in CALLS
+     and "   14:00  58.900 🔴 -1,51% · Cao 59.900 · Thấp 58.900 · KL 220.000" in r and "🔴 GEX: 58.900 -1.600 (-2,64%)" in r, (CALLS, r))
+MIN_DOWN["vci"] = VendorUnavailableError("VCI request failed: timeout")
+r = quote.stocks_reply("GEX 1h", now=at("2026-11-20", 16, 0))
+t.ok("both down: said so", "⚠️ GEX: chưa lấy được nến (DNSE và VCI không trả lời), thử lại sau ít phút" in r, r)
+MIN_DOWN.clear()
+r = quote.stocks_reply("XYZ 1h", now=at("2026-11-20", 16, 0))
+t.ok("an unknown code: said so, the coin hint", "❔ XYZ: không có mã này trên HOSE/HNX/UPCoM" in r and "Giá coin: gõ alt btc" in r, r)
+bot._handle(msg(111, 111, "gex 1h"))
+t.ok("Telegram 'gex 1h': the candles", last(111).startswith("🕐 Nến 1h · lúc 10:32 20/11 (đang khớp lệnh)")
+     and "(đang chạy)" in last(111), last(111)[:200])
+
+# ── 9. an index during the session when the daily chart has no bar of today: its minutes (v1.27.0) ──
+MINUTES["VNINDEX"] = [mb("2026-11-20", 14, 45, 1688.79, 1688.79, 1688.79, 1688.79, 30_000_000),
+                      mb("2026-11-23", 9, 15, 1690.0, 1692.0, 1689.0, 1691.5, 20_000_000),
+                      mb("2026-11-23", 10, 5, 1691.5, 1702.3, 1690.1, 1700.0, 30_000_000),
+                      mb("2026-11-23", 10, 29, 1700.0, 1700.5, 1698.0, 1699.2, 5_000_000)]
+CALLS.clear()
+r = quote.stocks_reply("vnindex", now=at("2026-11-23", 10, 30))
+t.ok("VNINDEX in the session, DNSE's daily chart still on 20/11: today's points from the minutes, not the day before",
+     r.splitlines()[1:] == ["🟢 VNINDEX: 1.699,20 điểm +10,41 (+0,62%)",
+                            "   TC 1.688,79 · Mở 1.690,00 · Cao 1.702,30 · Thấp 1.689,00 · KL 55,00 triệu"]
+     and ("minutes", "VNINDEX", "2026-11-23", "2026-11-23") in CALLS, r)
+MIN_DOWN["dnse"] = VendorUnavailableError("DNSE request failed: timeout")
+r = quote.stocks_reply("vnindex", now=at("2026-11-23", 10, 30))
+MIN_DOWN.clear()
+t.ok("...the minutes down: the last session, its date, as before", r.splitlines()[1] == "🔴 VNINDEX: 1.688,79 điểm -0,83 (-0,05%) · phiên 20/11", r)
+CALLS.clear()
+r = quote.stocks_reply("vnindex", now=at("2026-11-23", 8, 30))
+t.ok("...before the open: the last session, no minutes asked", "· phiên 20/11" in r.splitlines()[1]
+     and not [c for c in CALLS if c[0] == "minutes"], (CALLS, r))
+r = quote.stocks_reply("VNINDEX 2d", now=at("2026-11-23", 10, 30))
+t.ok("VNINDEX 2d in the session: today's row from the minutes",
+     "   23/11: 1.699,20 🟢 +0,62% · KL 55,00 triệu (đang khớp)" in r and "   20/11: 1.688,79" in r, r)
+r = quote.stocks_reply("VNINDEX 1h", now=at("2026-11-23", 10, 30))
+t.ok("VNINDEX 1h: points, against the close before, no board asked for an index",
+     "🟢 VNINDEX: 1.699,20 điểm +10,41 (+0,62%)" in r
+     and "   10:00  1.699,20 🟢 +0,46% · Cao 1.702,30 · Thấp 1.690,10 · KL 35,00 triệu (đang chạy)" in r
+     and ["VNINDEX"] not in BOARD_ASKED, r)
+MINUTES.clear()
+
+# ── 10. the docs page lists it ──
 from vnbot import pages  # noqa: E402
 
-t.ok("/docs lists 'FPT · FPT HPG', 'FPT 7d · FPT 14d' and 'alt btc · alt eth sol'",
+t.ok("/docs lists 'FPT · FPT HPG', 'FPT 7d · FPT 14d', 'GEX 1h · GEX 30m · GEX 1h 3d' and 'alt btc · alt eth sol'",
      "<code>FPT · FPT HPG</code>" in pages.docs_body() and "<code>FPT 7d · FPT 14d</code>" in pages.docs_body()
+     and "<code>GEX 1h · GEX 30m · GEX 1h 3d</code>" in pages.docs_body()
      and "<code>alt btc · alt eth sol</code>" in pages.docs_body())
 
 t.done()

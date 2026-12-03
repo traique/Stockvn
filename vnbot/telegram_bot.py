@@ -8,8 +8,8 @@ Commands (Vietnamese, like lananh-main's bot):
     /soi MÃ                    the quick card of a stock (vnbot.soi): session, foreign, P/B, RS,
                                SEPA/CANSLIM, shark flow, a reading - code only
     /dotbien [NGƯỠNG]          the volume-spike list of the market (vnbot.dotbien)
-    /top [kl|tran|san] [SÀN] [N]  the market's top matched volume, stocks at the ceiling, at the floor
-                               (vnbot.top); /topkl /toptran /topsan; "top trần" in plain words
+    /top [kl|gt|tang|giam|tran|san] [SÀN] [N]  the market's top matched volume, value, gainers, losers,
+                               stocks at the ceiling, at the floor (vnbot.top); /topkl ... /topsan; "top trần"
     /camap MÃ                  the session's big orders, buy against sell (vnbot.camap)
     /radar                     the morning radar now: VN100 + watchlist at a technical inflection (vnbot.radar)
     /theodoi [MÃ1,MÃ2,...]     show or set the daily watchlist
@@ -24,6 +24,7 @@ Commands (Vietnamese, like lananh-main's bot):
                                /alt btc 7d: its last 7 daily candles
     FPT · FPT HPG · giá FPT    a message of stock codes only: their realtime price (vnbot.quote);
     FPT 7d · FPT HPG 14d       with a period: the last N sessions of each
+    GEX 1h · GEX 30m · GEX 1h 3d  with a candle size: the session's candles (5m 10m 15m 30m 1h, up to 5 sessions)
     /xem MÃ                    everything the bot knows about one stock on one card (vnbot.hoidap.overview)
     /gia MÃ                    the price (the same as typing the code)
     /ts mua ... · /stv quet · /bot lenh   the grouped spelling of /tsmua, /stvquet, /lenh (GROUPS)
@@ -125,12 +126,12 @@ HELP = (
     "Nhắn tự nhiên, không cần nhớ lệnh: soi FPT · định giá FPT · FPT sao rồi? · danh mục · vì sao chưa mua (chạy ngay, "
     "không AI); câu hỏi ý kiến (\"FPT có nên mua không?\" hoặc /hoi ...) - trả lời theo số liệu của bot, 1 lượt AI\n"
     "/xem FPT - tất cả về một mã: giá, quyết định bot, định giá, vị thế, cảnh báo (không AI)\n"
-    "FPT · FPT HPG - giá realtime · FPT 7d - 7 phiên gần nhất · /alt btc · /alt btc 7d - giá coin OKX\n"
+    "FPT · FPT HPG - giá realtime · FPT 7d - 7 phiên · FPT 1h - nến 1h · /alt btc · /alt btc 7d - giá coin OKX\n"
     "/phantich FPT [2026-10-01] - phân tích đầy đủ bằng các agent AI (vài phút)\n"
     "/nhanh FPT - chỉ quyết định của hệ thống định lượng (vài giây)\n"
     "/soi FPT - soi nhanh một mã: giá/trần/sàn, KL so MA20, khối ngoại, P/B, RS, SEPA, nhận định\n"
     "/dotbien - đột biến KL toàn thị trường (≥150% TB20) · /camap FPT - cá mập · /radar - radar sáng\n"
-    "/top kl · /top tran · /top san - top KL, mã trần, mã sàn\n"
+    "/top kl|gt|tang|giam|tran|san - top thị trường\n"
     "/phanbien FPT - AI phản biện quyết định bot (1 lượt AI) · /phanbien - AI đúng bao nhiêu\n"
     "/dinhgia FPT - định giá bot tự tính: vùng, Bear/Base/Bull · /dinhgia - mã theo dõi (/dg)\n"
     "/theodoi FPT,HPG - watchlist báo cáo tự động · /theodoi - xem\n"
@@ -197,7 +198,7 @@ STV_MOVED = {
 
 KNOWN_COMMANDS = tuple(dict.fromkeys(
     ("/start", "/help", "/trogiup", "/hoi", "/xem", "/gia", "/phantich", "/phanbien", "/nhanh", "/soi", "/dotbien", "/camap",
-     "/top", "/topkl", "/toptran", "/topsan",
+     "/top", "/topkl", "/topgt", "/toptang", "/topgiam", "/toptran", "/topsan",
      "/radar", "/dinhgia", "/dg", "/theodoi", "/trangthai", "/phienban", "/thamdinh", "/vikhongmua", "/bangtinh", "/id", "/alt",
      "/zoompair", "/zoomxoa", "/zoomstatus", *BOT_COMMANDS, *STV_COMMANDS, *TAISAN_COMMANDS)))
 
@@ -354,11 +355,11 @@ class TelegramBot:
                                                monitor=self.intraday))
 
     def _top(self, chat_id, command: str, args: str, text: str) -> None:
-        """/top [kl|tran|san] [SÀN] [N] (vnbot.top). "/top" is also the stock TOP (UPCoM): words that are no
-        list ("/top hpg", Zoom's "top 7d") are a price lookup, as before the command."""
+        """/top [kl|gt|tang|giam|tran|san] [SÀN] [N] (vnbot.top); /topkl ... /topsan the same. "/top" is also
+        the stock TOP (UPCoM): words that are no list ("/top hpg", Zoom's "top 7d") are a price lookup."""
         from vnbot import top
 
-        args = {"/topkl": "kl ", "/toptran": "tran ", "/topsan": "san "}.get(command, "") + args
+        args = (command[4:] + " " if command != "/top" else "") + args     # "/toptang hose": "tang hose"
         if top.parse(args) is None and command == "/top":
             prices = quote.stocks_reply(text)
             if prices is not None:
@@ -727,7 +728,7 @@ class TelegramBot:
                 from vnbot import dotbien
 
                 self.send(chat_id, dotbien.command(args, self.settings.data_dir))
-            elif command in ("/top", "/topkl", "/toptran", "/topsan"):
+            elif command in ("/top", "/topkl", "/topgt", "/toptang", "/topgiam", "/toptran", "/topsan"):
                 self._top(chat_id, command, args, text)
             elif command == "/camap":
                 from vnbot import camap

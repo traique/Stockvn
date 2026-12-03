@@ -1,16 +1,19 @@
-"""Top khối lượng, top trần, top sàn (vnbot/top.py, v1.26.0), offline: VCI's listing and price board and
-VNDirect's market day faked.
+"""Top khối lượng, giá trị, tăng, giảm, trần, sàn (vnbot/top.py, v1.26.0, gt/tăng/giảm v1.27.0), offline:
+VCI's listing and price board and VNDirect's market day faked.
 
-- the words of "/top ...": kl / khối lượng / trần / tăng trần / sàn / giảm sàn, an exchange, a count;
-  "sàn HOSE" is the exchange when another list is named, the floor list otherwise; other words refused;
+- the words of "/top ...": kl / khối lượng / gt / giá trị / tăng / giảm / trần / tăng trần / sàn / giảm sàn,
+  an exchange, a count; "sàn HOSE" is the exchange when another list is named, the floor list otherwise;
+  other words refused;
 - the market: stocks only (no ETF, warrant, delisted code), only those that matched, the board's session;
-- top KL: by matched volume, price, %, volume, value, short name, the count of ceilings and floors;
+- top KL / GT: by matched volume (value), price, %, volume, value, short name, the market's breadth;
+- top tăng / giảm: by % against the reference, stocks matched for 1 billion VND at least;
 - top trần / sàn: every stock at its ceiling (floor), the most traded first, the bids queued at the
   ceiling (asks at the floor) only when the best level is that price; counts by exchange; the rest named;
 - an exchange, a count, the cap; in the session (time and phase) and outside it (the session's date);
 - the board without a match or down: VNDirect's last posted session, said so; both down: said so;
 - a snapshot reused for 20 seconds in the session; the vendors' parsing (VCI board, VNDirect day);
-- Telegram and Zoom: /top, /topkl, /toptran, /topsan, plain words ("top trần"), "TOP" still the stock's price,
+- Telegram and Zoom: /top, /topkl, /topgt, /toptang, /topgiam, /toptran, /topsan, plain words ("top trần",
+  "top tăng"), "TOP" still the stock's price,
   "/top hpg" a price lookup, a bad word its usage; the help (one message) and /docs list it.
 """
 import json
@@ -141,10 +144,13 @@ cases = {"": ("kl", None, None), "kl": ("kl", None, None), "khối lượng": ("
          "sàn": ("san", None, None), "giảm sàn": ("san", None, None), "sàn HNX": ("san", "HNX", None),
          "san hnx 5": ("san", "HNX", 5), "kl sàn hose 30": ("kl", "HOSE", 30), "khối lượng sàn UPCOM": ("kl", "UPCOM", None),
          "trần sàn hnx": ("tran", "HNX", None), "hose": ("kl", "HOSE", None), "30": ("kl", None, 30),
-         "20 mã khối lượng lớn nhất hôm nay": ("kl", None, 20), "trần upcom": ("tran", "UPCOM", None)}
+         "20 mã khối lượng lớn nhất hôm nay": ("kl", None, 20), "trần upcom": ("tran", "UPCOM", None),
+         "gt": ("gt", None, None), "giá trị": ("gt", None, None), "giá trị sàn hnx": ("gt", "HNX", None),
+         "tăng": ("tang", None, None), "tang manh nhat": ("tang", None, None), "giảm hose 5": ("giam", "HOSE", 5),
+         "giảm mạnh sàn UPCOM": ("giam", "UPCOM", None), "tăng sàn hose": ("tang", "HOSE", None)}
 for text, want in cases.items():
     t.ok(f"/top {text!r}: {want}", top.parse(text) == want, top.parse(text))
-for text in ("tăng", "giảm", "trần sàn", "fpt", "7d", "kl trần", "nên mua"):
+for text in ("tăng giảm", "giá", "trần sàn", "fpt", "7d", "kl trần", "nên mua", "gt kl"):
     t.ok(f"/top {text!r}: not a list", top.parse(text) is None, top.parse(text))
 
 # ── 2. top KL in the session ──
@@ -156,8 +162,8 @@ t.ok("top KL: the header with the session's time and phase", lines[0] == "📊 T
 t.ok("...by matched volume: price, %, volume, value, the board's short name before the listing's",
      lines[1] == "1. 🟢 HPG 20.150 +0,50% · KL 12,95 triệu · GT 262,20 tỷ · Hòa Phát (bảng giá)"
      and lines[2] == "2. 🔴 VIX 11.850 -0,84% · KL 10,71 triệu · GT 126,67 tỷ · Chứng khoán VIX", r)
-t.ok("...the ceiling 🟣, the floor 🔵, unchanged 🟡, no value: no GT",
-     "5. 🔵 VTV 5.200 -8,77% · KL 994.300 · Năng lượng và Môi trường VI…" in lines
+t.ok("...the ceiling 🟣, the floor 🔵, unchanged 🟡; no value on the board: price × volume",
+     "5. 🔵 VTV 5.200 -8,77% · KL 994.300 · GT 5,17 tỷ · Năng lượng và Môi trường VI…" in lines
      and "3. 🟣 KLB 14.450 +6,64% · KL 2,04 triệu · GT 29,05 tỷ · KienlongBank" in lines
      and "4. 🟡 SHS 12.400 0,00% · KL 1,73 triệu · GT 21,33 tỷ · Chứng khoán SG - HN" in lines, r)
 codes = [line.split()[2] for line in lines[1:10]]
@@ -165,8 +171,32 @@ t.ok("...stocks that matched in the board's session only: no ETF, warrant, delis
      codes == ["HPG", "VIX", "KLB", "SHS", "VTV", "SGB", "TOP", "KDM", "POB"], codes)
 t.ok("...the board asked for the listed stocks only", ("board", ["HPG", "KDM", "KLB", "NOM", "OLD", "POB", "SGB", "SHS",
                                                               "TOP", "VIX", "VTV"]) in ASKED, ASKED)
-t.ok("...the count of ceilings and floors, the other lists", "Trần: 3 mã · Sàn: 2 mã (HOSE+HNX+UPCoM) · xem: /top tran · /top san" in lines
-     and lines[-1] == "Khác: /top kl · /top tran · /top san · thêm sàn hoặc số mã: /top kl hose 30", r)
+t.ok("...the market's breadth (stocks that matched), the other lists", "Tăng 4 · Giảm 3 · Trần 3 · Sàn 2 (HOSE+HNX+UPCoM, mã đã khớp)" in lines
+     and lines[-1] == "Khác: /top kl · gt · tang · giam · tran · san · thêm sàn hoặc số mã: /top kl hose 30", r)
+
+# ── 2b. top GT, top tăng, top giảm (v1.27.0) ──
+r = top.command("giá trị", now=NOW)
+lines = r.splitlines()
+codes = [line.split()[2] for line in lines[1:10]]
+t.ok("top GT: by matched value (the board's, else price × volume)", lines[0] == "💰 Top 9 giá trị khớp · HOSE+HNX+UPCoM · lúc 10:40 20/11 (đang khớp lệnh)"
+     and codes == ["HPG", "VIX", "KLB", "SHS", "SGB", "VTV", "TOP", "POB", "KDM"]
+     and lines[5] == "5. 🟣 SGB 16.600 +14,48% · KL 326.800 · GT 5,42 tỷ · Sài Gòn Công thương", r)
+r = top.command("tăng", now=NOW)
+lines = r.splitlines()
+t.ok("top tăng: by % against the reference, matched for 1 billion at least (POB's 100 shares at the ceiling left out)",
+     lines[0] == "🚀 Top 3 tăng mạnh · HOSE+HNX+UPCoM · lúc 10:40 20/11 (đang khớp lệnh)"
+     and lines[1] == "1. 🟣 SGB 16.600 +14,48% · KL 326.800 · GT 5,42 tỷ · Sài Gòn Công thương"
+     and lines[2].startswith("2. 🟣 KLB 14.450 +6,64%") and lines[3].startswith("3. 🟢 HPG 20.150 +0,50%")
+     and "POB" not in r and "Theo % so với tham chiếu; chỉ mã khớp từ 1 tỷ đồng trở lên." in lines, r)
+r = top.command("giảm mạnh", now=NOW)
+lines = r.splitlines()
+t.ok("top giảm: the losers, the floor's 🔵; KDM's 100 shares left out", lines[0].startswith("📉 Top 2 giảm mạnh · HOSE+HNX+UPCoM")
+     and lines[1].startswith("1. 🔵 VTV 5.200 -8,77% · KL 994.300 · GT 5,17 tỷ") and lines[2].startswith("2. 🔴 VIX 11.850 -0,84%")
+     and "KDM" not in r, r)
+r = top.command("tang hnx", now=NOW)
+t.ok("no gainer there: said so", r.splitlines()[0] == "🚀 Không có mã tăng · HNX · lúc 10:40 20/11 (đang khớp lệnh)", r)
+r = top.command("giam 1", now=NOW)
+t.ok("a count", r.splitlines()[0].startswith("📉 Top 1 giảm mạnh") and "2. " not in r, r)
 
 # ── 3. top trần, top sàn ──
 r = top.command("trần", now=NOW)
@@ -189,7 +219,7 @@ t.ok("top sàn: the asks queued at the floor", lines[0] == "🔵 2 mã giảm s�
 # ── 4. an exchange, a count ──
 r = top.command("kl hnx", now=NOW)
 t.ok("an exchange: its stocks only, its counts", r.splitlines()[0].startswith("📊 Top 3 khối lượng · HNX ·")
-     and "1. 🟡 SHS" in r and "2. 🔵 VTV" in r and "HPG" not in r and "Trần: 0 mã · Sàn: 2 mã (HNX)" in r, r)
+     and "1. 🟡 SHS" in r and "2. 🔵 VTV" in r and "HPG" not in r and "Tăng 0 · Giảm 2 · Trần 0 · Sàn 2 (HNX, mã đã khớp)" in r, r)
 r = top.command("trần hnx", now=NOW)
 t.ok("no stock at the ceiling there: said so", r.splitlines()[0] == "🟣 Không có mã tăng trần · HNX · lúc 10:40 20/11 (đang khớp lệnh)", r)
 r = top.command("sàn HOSE", now=NOW)
@@ -201,7 +231,7 @@ t.ok("a list longer than its rows: the rest named on one line", "Còn 2 mã: SGB
 r = top.command("kl 100", now=NOW)
 t.ok("more than MAX_ROWS asked: capped, said so", f"(Mỗi lần xem tối đa {top.MAX_ROWS} mã.)" in r, r[-200:])
 try:
-    top.command("tăng", now=NOW)
+    top.command("nên mua", now=NOW)
     t.ok("a word that is no list: its usage", False)
 except ValueError as exc:
     t.ok("a word that is no list: its usage", str(exc) == top.USAGE, exc)
@@ -308,23 +338,26 @@ fresh()
 for text, head in (("/top", "📊 Top 9 khối lượng"), ("/top kl hose", "📊 Top 3 khối lượng · HOSE"), ("/topkl", "📊 Top 9 khối lượng"),
                    ("/toptran", "🟣 3 mã tăng trần"), ("/topsan hnx", "🔵 2 mã giảm sàn · HNX"), ("/toptran sàn upcom", "🟣 2 mã tăng trần · UPCoM"),
                    ("top trần", "🟣 3 mã tăng trần"), ("Top khối lượng hôm nay?", "📊 Top 9 khối lượng"),
-                   ("top sàn HNX", "🔵 2 mã giảm sàn · HNX"), ("/top@VnBot tran", "🟣 3 mã tăng trần")):
+                   ("top sàn HNX", "🔵 2 mã giảm sàn · HNX"), ("/top@VnBot tran", "🟣 3 mã tăng trần"),
+                   ("/topgt", "💰 Top 9 giá trị khớp"), ("/toptang", "🚀 Top 3 tăng mạnh"), ("/topgiam hnx", "📉 Top 1 giảm mạnh · HNX"),
+                   ("/top tăng", "🚀 Top 3 tăng mạnh"), ("top tăng", "🚀 Top 3 tăng mạnh"), ("top giảm mạnh nhất", "📉 Top 2 giảm mạnh"),
+                   ("top giá trị", "💰 Top 9 giá trị khớp")):
     bot._handle(msg(text))
     t.ok(f"Telegram {text!r}: {head}", last().startswith(head), last()[:80])
 bot._handle(msg("TOP"))
 t.ok("Telegram 'TOP' alone: still the price of the stock TOP", last().startswith("💹 Giá realtime") and "TOP: 5.100" in last(), last()[:120])
 bot._handle(msg("/top hpg"))
 t.ok("'/top hpg': a price lookup (TOP and HPG), as before the command", "TOP: 5.100" in last() and "HPG: 5.100" in last(), last()[:200])
-bot._handle(msg("/top tăng"))
-t.ok("'/top tăng': the usage", last() == "⚠️ " + top.USAGE, last())
+bot._handle(msg("/top nên mua"))
+t.ok("'/top nên mua': the usage", last() == "⚠️ " + top.USAGE, last())
 bot._handle(msg("/top tran", user=222))
 t.ok("a stranger: refused", last(222).startswith("Bot chưa cho phép"))
 help_text = bot._help()
-t.ok("the help lists /top, still one message", "/top kl · /top tran · /top san - top KL, mã trần, mã sàn" in help_text
+t.ok("the help lists /top, still one message", "/top kl|gt|tang|giam|tran|san - top thị trường" in help_text
      and len(help_text) <= tb.MAX_MESSAGE, len(help_text))
 from vnbot import pages  # noqa: E402
 
-t.ok("/docs lists it", "<code>top kl · top tran · top san</code>" in pages.docs_body())
+t.ok("/docs lists it", "<code>top kl · top gt · top tang · top giam · top tran · top san</code>" in pages.docs_body())
 
 app, zoom, handled, _, _, sw = wh.build()
 zoom.handler = bot.zoom_command

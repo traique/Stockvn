@@ -1,12 +1,15 @@
-"""Top khối lượng, top trần, top sàn của toàn thị trường (HOSE, HNX, UPCoM), không gọi AI.
+"""Top khối lượng, giá trị, tăng, giảm, trần, sàn của toàn thị trường (HOSE, HNX, UPCoM), không gọi AI.
 
-Telegram và Zoom (vnbot.telegram_bot); nhắn tự nhiên "top khối lượng", "top trần", "top sàn" cũng được
-(vnbot.hoidap.route):
+Telegram và Zoom (vnbot.telegram_bot); nhắn tự nhiên "top khối lượng", "top giá trị", "top tăng", "top trần",
+"top sàn" cũng được (vnbot.hoidap.route):
 
 - ``/top`` · ``/top kl`` · ``/topkl``: các mã khớp nhiều cổ phiếu nhất của phiên (mặc định ``ROWS`` mã),
   kèm giá, % so với tham chiếu, khối lượng, giá trị khớp và tên công ty; dòng cuối đếm số mã trần/sàn.
 - ``/top tran`` · ``/toptran``: các mã đang ở giá trần, khớp nhiều nhất trước, kèm dư mua ở giá trần.
 - ``/top san`` · ``/topsan``: các mã đang ở giá sàn, kèm dư bán ở giá sàn.
+- ``/top gt`` · ``/topgt``: các mã khớp nhiều tiền nhất (giá trị khớp).
+- ``/top tang`` · ``/toptang``, ``/top giam`` · ``/topgiam``: các mã tăng (giảm) mạnh nhất theo % so với tham
+  chiếu, chỉ mã khớp từ ``MOVER_MIN_VALUE`` đồng (một mã UPCoM khớp 100 cổ phiếu ở giá trần không phải tin).
 - Một sàn thu hẹp danh sách (``/top kl hose``, ``/top tran upcom``), một số đặt độ dài (``/top kl 30``,
   tối đa ``MAX_ROWS``). "sàn HOSE" là sàn giao dịch, không phải giá sàn.
 
@@ -38,13 +41,15 @@ CODES_CAP = 60                  # codes beyond the rows, named on one line
 NAME_CHARS = 28
 EXCHANGES = {"hose": "HOSE", "hsx": "HOSE", "hnx": "HNX", "upcom": "UPCOM", "upc": "UPCOM"}
 EXCHANGE_LABEL = {"HOSE": "HOSE", "HNX": "HNX", "UPCOM": "UPCoM"}
-KINDS = {"kl": "kl", "khoiluong": "kl", "vol": "kl", "volume": "kl",
+MOVER_MIN_VALUE = 1e9           # VND matched: below, a stock is left out of the gainers and losers
+KINDS = {"kl": "kl", "khoiluong": "kl", "vol": "kl", "volume": "kl", "gt": "gt", "giatri": "gt", "value": "gt",
+         "tang": "tang", "gainers": "tang", "giam": "giam", "losers": "giam",
          "tran": "tran", "ceiling": "tran", "san": "san", "floor": "san"}
 # words a request may carry around the kind: "top 20 mã khối lượng lớn nhất hôm nay", "top trần sàn HOSE"
 FILLER = {"top", "ma", "co", "phieu", "cp", "hom", "nay", "phien", "tren", "cac", "nhung", "nhat", "lon",
-          "toan", "thi", "truong", "xem", "cho", "gio", "bay", "dang", "list", "danh", "sach"}
-USAGE = ("Gõ: /top kl (top khối lượng) · /top tran (mã trần) · /top san (mã sàn); "
-         "thêm sàn hoặc số mã: /top kl hose 30, /top tran upcom.")
+          "toan", "thi", "truong", "xem", "cho", "gio", "bay", "dang", "list", "danh", "sach", "manh", "khop"}
+USAGE = ("Gõ: /top kl (khối lượng) · /top gt (giá trị) · /top tang · /top giam · /top tran (mã trần) · "
+         "/top san (mã sàn); thêm sàn hoặc số mã: /top kl hose 30, /top tang upcom.")
 
 
 def _plain(text: str) -> list[str]:
@@ -54,11 +59,11 @@ def _plain(text: str) -> list[str]:
 
 
 def parse(args: str) -> tuple[str, str | None, int | None] | None:
-    """(kind "kl"/"tran"/"san", exchange or None, rows or None) of "/top ..."'s words; None when a word is
-    not one of them ("/top tăng" is no list of this module). No kind: "kl"."""
+    """(kind "kl"/"gt"/"tang"/"giam"/"tran"/"san", exchange or None, rows or None) of "/top ..."'s words;
+    None when a word is not one of them. No kind: "kl". "tăng trần" is the ceiling list, "tăng" the gainers."""
     words = _plain(args)
     # "top kl sàn HOSE": "sàn" is the exchange when another list is named; "top sàn HNX" is the floor list
-    other = any(w in KINDS and KINDS[w] != "san" for w in words) or "khoi" in words
+    other = any(w in KINDS and KINDS[w] != "san" for w in words) or "khoi" in words or "tri" in words
     kind = exchange = count = None
     i = 0
     while i < len(words):
@@ -66,8 +71,8 @@ def parse(args: str) -> tuple[str, str | None, int | None] | None:
         i += 1
         if word == "san" and after in EXCHANGES and other:
             continue
-        if (word, after) in (("khoi", "luong"), ("tang", "tran"), ("giam", "san")):
-            word = {"khoi": "kl"}.get(word, after)
+        if (word, after) in (("khoi", "luong"), ("gia", "tri"), ("tang", "tran"), ("giam", "san")):
+            word = {"khoi": "kl", "gia": "gt"}.get(word, after)
             i += 1
         if word in KINDS:
             if kind not in (None, KINDS[word]):
@@ -225,8 +230,8 @@ def _line(rank: int | None, row: dict, kind: str) -> str:
     if change is not None:
         text += f" {_signed(change / row['ref'] * 100, 2)}%"
     text += f" · KL {_vn_volume(row['volume'])}"
-    if kind == "kl" and row.get("value"):
-        text += f" · GT {_vn_volume(row['value'])}"
+    if kind not in ("tran", "san") and _value(row):
+        text += f" · GT {_vn_volume(_value(row))}"
     queue = row.get("bid1") if kind == "tran" else row.get("ask1") if kind == "san" else None
     level = row.get("ceiling") if kind == "tran" else row.get("floor")
     if queue and level and queue[0] == level:
@@ -237,13 +242,22 @@ def _line(rank: int | None, row: dict, kind: str) -> str:
     return (f"{rank}. " if rank is not None else "") + text
 
 
+def _value(row: dict) -> float:
+    """Matched value (VND): the board's, else price × volume."""
+    return row.get("value") or (row["price"] * row["volume"])
+
+
+def _change(row: dict) -> float | None:
+    return row["price"] / row["ref"] - 1 if row.get("ref") else None
+
+
 def _counts(rows: list[dict]) -> str:
     by = Counter(r["exchange"] for r in rows)
     return " · ".join(f"{EXCHANGE_LABEL[e]} {by[e]}" for e in ("HOSE", "HNX", "UPCOM") if by[e])
 
 
 def text(kind: str, exchange: str | None, count: int | None, snap: dict, now: datetime) -> str:
-    """The list of ``kind`` ("kl", "tran", "san") for the snapshot."""
+    """The list of ``kind`` ("kl", "gt", "tang", "giam", "tran", "san") for the snapshot."""
     where = EXCHANGE_LABEL[exchange] if exchange else "HOSE+HNX+UPCoM"
     if not snap["rows"]:
         return ("⚠️ Chưa lấy được bảng giá toàn thị trường (VCI và VNDirect không trả lời, hoặc phiên chưa khớp "
@@ -252,12 +266,27 @@ def text(kind: str, exchange: str | None, count: int | None, snap: dict, now: da
     limit = max(1, min(count or ROWS, MAX_ROWS))
     capped = bool(count) and count > MAX_ROWS
     when = _when(snap, now)
-    if kind == "kl":
-        chosen = sorted(rows, key=lambda r: (-r["volume"], r["code"]))[:limit]
-        lines = [f"📊 Top {len(chosen)} khối lượng · {where} · {when}"]
+    if kind in ("kl", "gt"):
+        key = (lambda r: (-r["volume"], r["code"])) if kind == "kl" else (lambda r: (-_value(r), r["code"]))
+        chosen = sorted(rows, key=key)[:limit]
+        title = "khối lượng" if kind == "kl" else "giá trị khớp"
+        lines = [f"{'📊' if kind == 'kl' else '💰'} Top {len(chosen)} {title} · {where} · {when}"]
         lines += [_line(i, r, kind) for i, r in enumerate(chosen, 1)]
         ceilings, floors = sum(map(at_ceiling, rows)), sum(map(at_floor, rows))
-        lines += ["", f"Trần: {ceilings} mã · Sàn: {floors} mã ({where}) · xem: /top tran · /top san"]
+        up = sum(1 for r in rows if (_change(r) or 0) > 0)
+        down = sum(1 for r in rows if (_change(r) or 0) < 0)
+        lines += ["", f"Tăng {up} · Giảm {down} · Trần {ceilings} · Sàn {floors} ({where}, mã đã khớp)"]
+    elif kind in ("tang", "giam"):
+        sign = 1 if kind == "tang" else -1
+        movers = [r for r in rows if _change(r) is not None and sign * _change(r) > 0 and _value(r) >= MOVER_MIN_VALUE]
+        chosen = sorted(movers, key=lambda r: (-sign * _change(r), r["code"]))[:limit]
+        word, icon = ("tăng mạnh", "🚀") if kind == "tang" else ("giảm mạnh", "📉")
+        if not chosen:
+            lines = [f"{icon} Không có mã {word.split()[0]} · {where} · {when}"]
+        else:
+            lines = [f"{icon} Top {len(chosen)} {word} · {where} · {when}"]
+            lines += [_line(i, r, kind) for i, r in enumerate(chosen, 1)]
+        lines += ["", f"Theo % so với tham chiếu; chỉ mã khớp từ {MOVER_MIN_VALUE / 1e9:g} tỷ đồng trở lên."]
     else:
         hit = at_ceiling if kind == "tran" else at_floor
         word, icon = ("tăng trần", "🟣") if kind == "tran" else ("giảm sàn", "🔵")
@@ -279,12 +308,12 @@ def text(kind: str, exchange: str | None, count: int | None, snap: dict, now: da
         lines.append(f"(Mỗi lần xem tối đa {MAX_ROWS} mã.)")
     if snap["source"] == "VNDirect":
         lines.append("Bảng giá VCI chưa có khớp lệnh: số liệu phiên gần nhất VNDirect đã đăng.")
-    lines.append("Khác: /top kl · /top tran · /top san · thêm sàn hoặc số mã: /top kl hose 30")
+    lines.append("Khác: /top kl · gt · tang · giam · tran · san · thêm sàn hoặc số mã: /top kl hose 30")
     return "\n".join(lines)
 
 
 def command(args: str, now: datetime | None = None) -> str:
-    """/top [kl|tran|san] [hose|hnx|upcom] [N]."""
+    """/top [kl|gt|tang|giam|tran|san] [hose|hnx|upcom] [N]; ValueError(USAGE) for other words."""
     from tradingagents.market import vn_rules
 
     parsed = parse(args)

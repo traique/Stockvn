@@ -17,6 +17,7 @@ the loader's job, which knows the run date.
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -97,6 +98,52 @@ def bars_to_frame(data: dict, *, scale: float, index: bool) -> pd.DataFrame:
     prices = ["Open", "High", "Low", "Close"]
     frame[prices] = frame[prices].round(2 if index else 0)
     return frame
+
+
+def minute_rows(data: dict, *, scale: float, index: bool) -> list[dict]:
+    """Column arrays (t/o/h/l/c/v, epoch seconds) of one-minute bars as ``[{time (VN), open, high, low,
+    close, volume}]``, oldest first, one bar a minute; a bar without a positive close is dropped."""
+    t, o, h, lo, c, v = (data.get(k) or [] for k in ("t", "o", "h", "l", "c", "v"))
+    bars: dict[datetime, dict] = {}
+    for i, ts in enumerate(t):
+        try:
+            close = float(c[i])
+            if not close > 0:
+                continue
+            open_ = float(o[i]) if i < len(o) and o[i] else close
+            high = float(h[i]) if i < len(h) and h[i] else close
+            low = float(lo[i]) if i < len(lo) and lo[i] else close
+            volume = float(v[i]) if i < len(v) and v[i] else 0.0
+            at = datetime.fromtimestamp(int(ts), tz=vn_rules.VN_TZ)
+        except (IndexError, TypeError, ValueError):
+            continue
+        digits = 2 if index else 0
+        bars[at] = {"time": at, "open": round(open_ * scale, digits), "high": round(high * scale, digits),
+                    "low": round(low * scale, digits), "close": round(close * scale, digits), "volume": volume}
+    return [bars[k] for k in sorted(bars)]
+
+
+def fetch_minutes(symbol: str, start_date: str, end_date: str) -> list[dict]:
+    """One-minute bars ``[start_date, end_date]`` (``minute_rows``), prices in VND (index points as they
+    are). The session's ATO match is the 09:15 bar, its ATC the 14:45 bar; their volumes add up to the
+    day's matched volume (checked live 03/12/2026). The 15/30/60-minute feeds of the same API miss the
+    forming bar or the volumes: callers group these. NoMarketDataError when there is none."""
+    is_index = vn_rules.is_index(symbol)
+    code = vn_rules.INDEX_ALIASES.get(symbol, symbol)
+    data = http.get_json(
+        f"{OHLC_BASE}/{'index' if is_index else 'stock'}",
+        vendor=VENDOR,
+        # up to now rather than midnight: the index feed answered a fixed "to midnight" with a stale,
+        # cut series (03/12/2026: 8 bars, then none, while "to now" had the whole morning)
+        params={"from": _epoch(start_date), "to": min(_epoch(end_date, end=True), int(time.time()) + 60),
+                "symbol": code, "resolution": "1"},
+        timeout=10.0,
+        retries=0,
+    )
+    rows = minute_rows(data if isinstance(data, dict) else {}, scale=1 if is_index else PRICE_SCALE, index=is_index)
+    if not rows:
+        raise NoMarketDataError(symbol, code, f"DNSE has no minute bars between {start_date} and {end_date}")
+    return rows
 
 
 def fetch_last_match(symbol: str, day: str) -> float | None:
