@@ -148,14 +148,15 @@ def _period(word: str, following: str = "") -> tuple[int, bool] | None:
 
 def _frame(word: str, following: str = "") -> tuple[int, bool] | None:
     """(phút của một nến, dùng cả chữ kế tiếp) của một khung nến: "1h", "30m", "15p", "30phút", "1g"; hoặc
-    "30" rồi "phút", "1" rồi "giờ". "Nm" là phút khi N từ 5 trở lên - "1m" ... "4m" vẫn là tháng (kỳ)."""
+    "30" rồi "phút", "1" rồi "giờ". "Nm" là phút chỉ khi N là một khung có sẵn (5, 10, 15, 30, 60): "1m",
+    "6m", "12m" vẫn là số tháng của giá nhiều phiên, như trước khi có nến."""
     low = word.lower()
     found = _FRAME.fullmatch(low)
     unit, number = (found.group(2), found.group(1)) if found else (following.lower(), low)
     if not number.isdigit() or len(number) > 3 or unit not in FRAME_UNITS or (not found and len(unit) < 2):
         return None
-    if unit == "m" and int(number) < 5:
-        return None                              # "1m": one month of sessions
+    if unit == "m" and int(number) not in FRAMES:
+        return None                              # "1m", "6m": months of sessions
     return int(number) * FRAME_UNITS[unit], not found
 
 

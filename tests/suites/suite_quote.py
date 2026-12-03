@@ -433,7 +433,9 @@ frames = {"GEX 1h": (["GEX"], None, 60), "gex 30m": (["GEX"], None, 30), "GEX 30
           "gex 30 phút": (["GEX"], None, 30), "gex 1 giờ": (["GEX"], None, 60), "GEX 1g": (["GEX"], None, 60),
           "gex 15ph": (["GEX"], None, 15), "GEX 5m": (["GEX"], None, 5), "GEX 1h 3d": (["GEX"], 3, 60),
           "giá GEX 1h": (["GEX"], None, 60), "gex hpg 15m": (["GEX", "HPG"], None, 15), "/gex 1h": (["GEX"], None, 60),
-          "VNINDEX 1m": (["VNINDEX"], 22, None), "GEX 4m": (["GEX"], 88, None), "GEX 2h": (["GEX"], None, 120)}
+          "VNINDEX 1m": (["VNINDEX"], 22, None), "GEX 4m": (["GEX"], 88, None), "FPT 6m": (["FPT"], 132, None),
+          "FPT 12m": (["FPT"], 264, None), "GEX 60m": (["GEX"], None, 60), "GEX 20p": (["GEX"], None, 20),
+          "GEX 2h": (["GEX"], None, 120)}
 for text, want in frames.items():
     t.ok(f"{text!r}: {want}", quote.parse_request(text) == want, quote.parse_request(text))
 for text in ("1h", "GEX 1h nên mua", "30 phút"):
@@ -510,6 +512,9 @@ t.ok("more than 5 sessions: 5, said so", r.splitlines()[0].startswith("🕐 Nế
      and "(Nến trong phiên xem tối đa 5 phiên.)" in r, r[:200])
 t.ok("a frame not offered: the ones that are", quote.stocks_reply("GEX 2h", now=at("2026-11-20", 16, 0))
      == "Khung nến chưa hỗ trợ: 2h. Gõ một trong: GEX 5m · GEX 10m · GEX 15m · GEX 30m · GEX 1h (thêm 3d để xem 3 phiên).")
+t.ok("...'20p' too; 'FPT 6m' is still 6 months of sessions (60 at most)",
+     quote.stocks_reply("GEX 20p", now=at("2026-11-20", 16, 0)).startswith("Khung nến chưa hỗ trợ: 20m.")
+     and quote.stocks_reply("FPT 6m", now=at("2026-11-21", 20, 0)).startswith("📅 Giá 60 phiên gần nhất"))
 BOARD["GEX"] = board_row("2026-11-20", 58_900.0, 59_500.0, 63_650.0, 58_900.0, name="Công ty Cổ phần Tập đoàn GELEX")
 r = quote.stocks_reply("GEX 1h", now=at("2026-11-20", 16, 0))
 t.ok("the board's reference of the session (an ex-date) and its floor: the head, TC and the first candle on it",
