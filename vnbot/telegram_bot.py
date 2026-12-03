@@ -11,7 +11,8 @@ Commands (Vietnamese, like lananh-main's bot):
     /top [kl|gt|tang|giam|tran|san] [SÀN] [N]  the market's top matched volume, value, gainers, losers,
                                stocks at the ceiling, at the floor (vnbot.top); /topkl ... /topsan; "top trần"
     /camap MÃ                  the session's big orders, buy against sell (vnbot.camap)
-    /radar                     the morning radar now: VN100 + watchlist at a technical inflection (vnbot.radar)
+    /radar                     the morning radar now: VN100 + watchlist at a technical inflection (vnbot.radar);
+                               from 11:30 to 13:00 the noon bulletin (vnbot.radar_noon)
     /theodoi [MÃ1,MÃ2,...]     show or set the daily watchlist
     /trangthai                 queue and AI provider status
     /danhmuc /lenh /hieuchinh  the trading bot: books, next session's orders, calibration
@@ -130,7 +131,7 @@ HELP = (
     "/phantich FPT [2026-10-01] - phân tích đầy đủ bằng các agent AI (vài phút)\n"
     "/nhanh FPT - chỉ quyết định của hệ thống định lượng (vài giây)\n"
     "/soi FPT - soi nhanh một mã: giá/trần/sàn, KL so MA20, khối ngoại, P/B, RS, SEPA, nhận định\n"
-    "/dotbien - đột biến KL toàn thị trường (≥150% TB20) · /camap FPT - cá mập · /radar - radar sáng\n"
+    "/dotbien - đột biến KL toàn thị trường (≥150% TB20) · /camap FPT - cá mập · /radar - radar sáng/trưa\n"
     "/top kl|gt|tang|giam|tran|san - top thị trường\n"
     "/phanbien FPT - AI phản biện quyết định bot (1 lượt AI) · /phanbien - AI đúng bao nhiêu\n"
     "/dinhgia FPT - định giá bot tự tính: vùng, Bear/Base/Bull · /dinhgia - mã theo dõi (/dg)\n"
@@ -150,7 +151,7 @@ HELP = (
     "/stvtheodoi - watchlist riêng (60 mã): bo NVL · them HAG · dat ... · macdinh · hoantac\n"
     "/stvquet - quét danh mục Tài sản + watchlist\n"
     "/stvdoichieu - đổi chiều trong phiên (bot ước tính); ngoài giờ: mức phiên tới\n"
-    "/stvthitruong - bot quét 300 mã thanh khoản cao, so với trang\n"
+    "/stvthitruong - quét 300 mã thanh khoản cao, so với trang\n"
     "/stvsang - bản tin sáng ngay\n\n"
     "AI thẩm định tín hiệu (Gemini qua 9Router, cần SIEUTINHIEU=1; ghi lại để kiểm chứng):\n"
     "/thamdinh - phiên gần nhất: mã AI chọn, nên tránh, ý kiến danh mục\n"
@@ -167,7 +168,7 @@ WELCOME = (
     "Anh cứ nhắn tự nhiên: \"FPT có nên mua không?\", \"danh mục của anh sao rồi?\", \"hôm nay thị trường thế nào?\" - "
     "bot gom giá, quyết định Quant Engine, định giá, danh mục rồi trả lời (1 lượt AI).\n"
     "Gõ mã là có giá: FPT · fpt hpg · FPT 7d. Quyết định của bot: /nhanh FPT · soi nhanh: /soi FPT · danh mục tiền thật: /ts.\n"
-    "Bot tự gửi: radar 09:30 và 11:30, cảnh báo trong phiên, giá đóng cửa chạm mức 14:46, báo cáo sau {trade_time}.\n"
+    "Bot tự gửi: radar 09:30, bản tin trưa 11:30, cảnh báo trong phiên, giá đóng cửa chạm mức 14:46, báo cáo sau {trade_time}.\n"
     "Toàn bộ lệnh: /trogiup. Bot không bao giờ tự đặt lệnh."
 )
 
